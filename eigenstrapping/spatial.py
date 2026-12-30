@@ -6,7 +6,9 @@ the rest: Nikitas Koussis, SNGNewy
 """
 
 import os
+import subprocess
 import tempfile
+import warnings
 from pathlib import Path
 import matplotlib.pyplot as plt
 
@@ -18,14 +20,10 @@ from scipy.optimize import minimize
 from scipy.special import erfc
 from sklearn.utils.validation import check_random_state
 
-from netneurotools.datasets import make_correlated_xy
-from netneurotools.freesurfer import check_fs_subjid
-from netneurotools.utils import run
 from neuromaps import transforms, datasets, images
 
-from parspin import utils as putils
-
 from joblib import Parallel, delayed, dump, load
+from tqdm import trange
 
 from brainspace import mesh
 
@@ -528,6 +526,48 @@ def make_decimated_surfaces(initial_surface, per=0.1, medial=None,
     
     return surface_fnames
 
+def make_correlated_xy(corr=0.85, size=10000, seed=None, tol=0.001, max_tries=500):
+    """
+    Draw two Gaussian vectors whose sample correlation is close to `corr`.
+
+    Pairs are drawn from a bivariate normal distribution until the sample
+    correlation of a pair is within `tol` of `corr`. The variance of each vector
+    is 0.111.
+
+    Parameters
+    ----------
+    corr : float, optional
+        Correlation, from -1 to 1. Default 0.85
+    size : int, optional
+        Length of the vectors. Default 10000
+    seed : None, int or np.random.RandomState, optional
+        Random state for the draws. Default None
+    tol : float, optional
+        Largest difference between the sample correlation and `corr`. Default 0.001
+    max_tries : int, optional
+        Number of pairs to draw before returning the last one with a warning.
+        Default 500
+
+    Returns
+    -------
+    np.ndarray of shape (2, size)
+        The two vectors
+
+    """
+    if not -1 <= corr <= 1:
+        raise ValueError(f'`corr` must be from -1 to 1, not {corr}')
+    
+    rs = check_random_state(seed)
+    cov = 0.111 * np.array([[1, corr], [corr, 1]])
+    for _ in range(max_tries):
+        xy = rs.multivariate_normal([0, 0], cov, size=size).T
+        if abs(np.corrcoef(xy)[0, 1] - corr) < tol:
+            return xy
+    
+    warnings.warn(f'no pair in {max_tries} had a correlation within {tol} of {corr}. '
+                  'Increase `tol` or `size`.')
+    return xy
+
 def make_correlated_exgaussian(corr=0.15, size=10000, seed=None, tol=0.005, mu=0, sigma=1, tau=0.3):
     """
     Generates two exGaussian random vectors that are correlated at approximately the specified correlation value.
@@ -632,6 +672,16 @@ def exgaussian_field(x, y, z, alpha, noise=None, normalize=True, seed=None,
 
     return gfield
 
+def _vol2surf(volume, hemi):
+    """ Project the image file `volume` to one hemisphere with FreeSurfer """
+    outname = make_tmpname(suffix='.mgh')
+    subprocess.run(VOL2SURF.format(volume, outname, hemi), shell=True, check=True,
+                   capture_output=True)
+    data = nib.load(outname).get_fdata().squeeze()
+    os.remove(outname)
+    
+    return data
+
 def create_surface_exgaussian(noise=None, alpha=3.0, normalize=True, seed=None,
                        medial_val=None, mu=0., sigma=1., tau=0.3, hemis=['lh']):
     """
@@ -668,18 +718,12 @@ def create_surface_exgaussian(noise=None, alpha=3.0, normalize=True, seed=None,
     nib.save(nib.nifti1.Nifti1Image(gfield, affine), fn)
     
     if len(hemis) < 2:
-        outname = make_tmpname(suffix='.mgh')
-        run(VOL2SURF.format(fn, outname, hemis[0]), quiet=True)
-        data = nib.load(outname).get_fdata().squeeze()
-        os.remove(outname)
+        data = _vol2surf(fn, hemis[0])
     else:
         data = np.zeros((20484,))
         for n, hemi in enumerate(hemis):
-            outname = make_tmpname(suffix='.mgh')
-            run(VOL2SURF.format(fn, outname, hemi), quiet=True)
             sl = slice(len(data) // 2 * n, len(data) // 2 * (n + 1))
-            data[sl] = nib.load(outname).get_fdata().squeeze()
-            os.remove(outname)
+            data[sl] = _vol2surf(fn, hemi)
 
     os.remove(fn)
 
@@ -772,7 +816,8 @@ def calc_moran(dist, nulls, local=False, normalize=False, n_jobs=1, return_mask=
     moran = np.array(
         Parallel(n_jobs=n_jobs)(
             delayed(_moran)(dist, nulls[:, n], medmask, local, normalize)
-            for n in putils.trange(nulls.shape[-1], desc="Running Moran's I")
+            for n in trange(nulls.shape[-1], desc="Running Moran's I",
+                            leave=False)
         )
     )
 
@@ -948,13 +993,6 @@ def _mod_medial(data, remove=True, val=0):
         'medial',
     )
     if len(data) <= 10242:
-        # subj, path = check_fs_subjid('fsaverage5')
-        # lh = [
-        #     nib.freesurfer.read_label(
-        #         os.path.join(path, subj, 'label', f'{h}.Medial_wall.label')
-        #     )
-        #     for h in (['lh'])
-        # ]
         lh = nib.load(getattr(atlas, 'L')).agg_data()
         lhm = np.ones(10242, dtype=bool)
         lhm[np.logical_not(lh)] = False

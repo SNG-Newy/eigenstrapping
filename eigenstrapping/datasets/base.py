@@ -322,7 +322,7 @@ def txt2memmap(dist_file, output_dir, prefix=None, suffix=None, maskfile=None, d
 
     names = {kind: str(folder / f'{prefix or ""}{kind}{suffix or ""}.npy')
              for kind in ('distmat', 'index')}
-    size = np.count_nonzero(keep)
+    size = int(np.count_nonzero(keep))
     distmat, index = (
         np.lib.format.open_memmap(names[kind], mode='w+', dtype=dtype, shape=(size, size))
         for kind, dtype in (('distmat', np.float32), ('index', np.int32)))

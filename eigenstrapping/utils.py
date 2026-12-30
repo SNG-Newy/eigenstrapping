@@ -1,13 +1,14 @@
 import numpy as np
 from . import stats
-from netneurotools import datasets as nndata
 import os.path as op
 from nilearn import image
 import sys
 import os
 
+import tarfile
 import warnings
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
+from pathlib import Path
 import subprocess
 
 """
@@ -21,6 +22,16 @@ DROP = [  # regions that should always be dropped from analyses
     'lh_Background+FreeSurfer_Defined_Medial_Wall',
     'rh_Background+FreeSurfer_Defined_Medial_Wall',
 ]
+
+# OSF file ID and MD5 checksum of the atlas on each surface
+SCHAEFER_ARCHIVES = {
+    'fsaverage': ('5dbc8d7dcfc96c000dc3581c', '74dfe4237efaccabf057897c49e8af94'),
+    'fsaverage5': ('5dbc8d7daf84c3000eebffb2', '45a8c784f1979eb33a119bdab912a51f'),
+    'fsaverage6': ('5dbc8d7bcfc96c000ec6dca2', '8738daccab4648c3e891a1c8d3a9ec1f'),
+    'fslr32k': ('5e3086e4af75930094bdd507', 'd8378f33107ed5d98c27e8070ebb5aa2'),
+}
+
+Hemispheres = namedtuple('Hemispheres', ('lh', 'rh'))
 
 _ANNOT_DT = ">i4"
 """Data type for Freesurfer `.annot` files.
@@ -52,28 +63,69 @@ def is_string_like(obj):
 
 def get_schaefer(vers='fsaverage5', data_dir=None, networks='7', scale=400):
     """
-    Returns CSchaefer 2018 atlases as dictionary
+    Get the Schaefer 2018 atlas, and download it if it is not in `data_dir`.
 
     Parameters
     ----------
-    vers : str, optional
-        Which version of the atlases to get. Default: 'fsaverage5'
-    data_dir : str or os.PathLike, optional
-        Data directory where downloaded atlases should be stored. If not
-        specified will default to $NNT_DATA or ~/nnt-data
+    vers : {'fsaverage', 'fsaverage5', 'fsaverage6', 'fslr32k'}, optional
+        Surface that the atlas is on. Default 'fsaverage5'
+    data_dir : str, optional
+        Folder for downloaded files. Default is the one named by the environment
+        variable NNT_DATA or, without that, ``~/nnt-data``. Atlases that
+        `netneurotools` downloaded there are used again.
     networks : {'7', '17'}, optional
-        Which networks to get for Schaefer 2018 atlas. Default: '7'
+        Number of networks that the parcels are assigned to. Default '7'
+    scale : int, optional
+        Number of parcels, a multiple of 100 up to 1000. Default 400
 
     Returns
     -------
-    list of filenames
-        Filenames where left [0] and right [1] hemisphere labels are kept
-    """
-    schaefer = nndata.fetch_schaefer2018(vers, data_dir=data_dir)
-    schaefer = {k: schaefer.get(k) for k in schaefer.keys()
-                if f'{scale}Parcels7Networks' in k}
+    tuple of str or str
+        Annotation files of the left and right hemispheres, as `lh` and `rh`. For
+        'fslr32k' there is one file for both.
 
-    return schaefer[f'{scale}Parcels7Networks']
+    References
+    ----------
+    Schaefer, A., Kong, R., Gordon, E. M., Laumann, T. O., Zuo, X. N., Holmes,
+    A. J., Eickhoff, S. B., & Yeo, B. T. T. (2018). Local-global parcellation of
+    the human cerebral cortex from intrinsic functional connectivity MRI.
+    Cerebral Cortex, 28(9), 3095-3114.
+
+    """
+    # utils is imported by the modules that datasets needs
+    from .datasets.base import _download
+    from .datasets.utils import _file_url
+    
+    if vers not in SCHAEFER_ARCHIVES:
+        raise ValueError(f'`vers` must be one of {list(SCHAEFER_ARCHIVES)}, not {vers!r}')
+    if str(networks) not in ('7', '17'):
+        raise ValueError(f"`networks` must be '7' or '17', not {networks!r}")
+    if scale not in range(100, 1001, 100):
+        raise ValueError(f'`scale` must be a multiple of 100 from 100 to 1000, not {scale!r}')
+    
+    if data_dir is None:
+        data_dir = os.getenv('NNT_DATA', '~/nnt-data')
+    folder = Path(data_dir).expanduser() / 'atl-schaefer2018' / vers
+    
+    hemis, suffix = (['LR'], 'dlabel.nii') if vers == 'fslr32k' else (['L', 'R'], 'annot')
+    files = [folder / (f'atl-Schaefer2018_space-{vers}_hemi-{hemi}_'
+                       f'desc-{scale}Parcels{networks}Networks_deterministic.{suffix}')
+             for hemi in hemis]
+    
+    if not all(file.exists() for file in files):
+        file_id, checksum = SCHAEFER_ARCHIVES[vers]
+        archive = folder / 'atl-schaefer2018.tar.gz'
+        _download({'url': _file_url(['mb37e', 'osfstorage', file_id]), 'checksum': checksum},
+                  archive)
+        with tarfile.open(archive) as tar:
+            for member in tar:
+                if member.isfile():
+                    (folder / Path(member.name).name).write_bytes(tar.extractfile(member).read())
+        archive.unlink()
+    
+    files = [str(file) for file in files]
+    
+    return files[0] if len(files) == 1 else Hemispheres(*files)
 
 def parcify(annotation, drop=True):
     """

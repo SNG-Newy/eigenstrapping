@@ -1,4 +1,5 @@
 import sys
+import tarfile
 from pathlib import Path
 import numpy as np
 import types
@@ -6,6 +7,7 @@ import types
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from eigenstrapping.datasets import get_surface_examples, load_memmap, txt2memmap
 from eigenstrapping.datasets.utils import _match_files
+from eigenstrapping.utils import get_schaefer
 
 
 def test_get_surface_examples_download(tmp_path, monkeypatch):
@@ -89,3 +91,26 @@ def test_match_files_accepts_all_sizes():
     files = [{"den": "10k", "hemi": "lh"}, {"res": "2mm"}]
     assert _match_files(files, den="all") == files
     assert _match_files(files, den="10k") == files[:1]
+
+
+def test_get_schaefer_uses_networks_and_downloads_once(tmp_path, monkeypatch):
+    downloads = []
+
+    def fake_download(entry, target, verbose=1):
+        downloads.append(entry["url"])
+        target.parent.mkdir(parents=True)
+        with tarfile.open(target, "w:gz") as tar:
+            for hemi in "LR":
+                for networks in ("7", "17"):
+                    name = (f"atl-Schaefer2018_space-fsaverage5_hemi-{hemi}_"
+                            f"desc-400Parcels{networks}Networks_deterministic.annot")
+                    (tmp_path / name).write_text(f"{hemi}{networks}")
+                    tar.add(tmp_path / name, f"atl-schaefer2018/fsaverage5/{name}")
+
+    monkeypatch.setattr("eigenstrapping.datasets.base._download", fake_download)
+
+    for networks in ("7", "17"):
+        files = get_schaefer(data_dir=tmp_path / "data", networks=networks)
+        assert Path(files.lh).read_text() == f"L{networks}"
+        assert Path(files.rh).read_text() == f"R{networks}"
+    assert len(downloads) == 1

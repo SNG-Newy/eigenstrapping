@@ -9,6 +9,8 @@
 - `geometry.find_wavelength` returns 2 × FWHM, the rule in the published supplement. It had returned 2π × FWHM since November 2024, which keeps fewer modes. This affects results that used `truncate_modes=True`, `truncate_emodes` or `find_wavelength`.
 - `seed` now also controls the rotations in `SurfaceEigenstrapping` and `VolumetricEigenstrapping`. Before, it did not, so surrogates from a given seed will differ from earlier versions.
 - `geometry.gen_eigensamples` respects `seed` and uses a separate random stream for each surrogate.
+- `netneurotools` and `parspin` are no longer needed. Current versions of `netneurotools` do not have a module that both used, so `eigenstrapping` could not be imported after a new installation. `spatial.make_correlated_xy` gives the same vectors for the same seed, and warns if it cannot reach the requested correlation.
+- `neuromaps` 0.0.7 or later is needed, since earlier versions do not work with current versions of SciPy.
 
 ### Added
 
@@ -28,6 +30,8 @@
 - `stats.pearsonr` accepts inputs with different numbers of maps, and leaves out NaNs separately for each pair of maps. Before, one NaN made the correlations of that map NaN.
 - `datasets.txt2memmap` accepts `maskfile`.
 - `datasets.fetch_data` accepts 'all' for `den` and `res`, and the example loaders use `data_dir`.
+- `utils.get_schaefer` returns the 17-network atlas for `networks='17'`. Before, it always returned the 7-network atlas.
+- `datasets.txt2memmap` writes files that can be read with current versions of NumPy.
 - `fit.surface_fit` accepts the name of a file as `surrs`.
 
 ### Rewritten

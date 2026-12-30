@@ -4,9 +4,6 @@ requires = [
     "setuptools>=42",
     "wheel",
 ]
-install_requires = [
-  "netneurotools>=0.2.4"
-]
 
 
 [project]
@@ -22,15 +19,14 @@ dependencies = [
   "joblib",
   "lapy>=1.0.1",
   "matplotlib<=3.8.4",
-  "neuromaps",
+  "neuromaps>=0.0.7",
   "nibabel",
   "nilearn<=0.10.2",
   "numpy",
+  "scikit-learn",
   "scipy>=0.11",
   "seaborn",
-  "netneurotools>=0.2.4",
   "tqdm",
-  "parspin"
 ]
 maintainers = [
   {name = "Systems Neuroscience Group Newcastle", email = "nikitas.koussis@gmail.com"},
@@ -53,7 +49,6 @@ style = [
   "flake8"
 ]
 test = [
-  "netneurotools",
   "coverage",
   "pytest >=3.6",
   "pytest-cov",

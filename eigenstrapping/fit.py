@@ -5,11 +5,11 @@ Checking surrogate maps against the original map. Use :func:`surface_fit` or
 
 from brainspace.null_models.variogram import SampledSurrogateMaps
 import matplotlib.pyplot as plt
-from netneurotools.stats import efficient_pearsonr
 import numpy as np
 
 from . import SurfaceEigenstrapping, VolumetricEigenstrapping
 from .dataio import dataio
+from .stats import pearsonr
 
 eigen_args = ['surface', 'evals', 'emodes',
                'num_modes', 'save_surface',
@@ -68,7 +68,7 @@ def _plot_fit(x, surrs, D, index, **params):
     left.set(title='Variogram', xlabel='Distance', ylabel='Semivariance')
     left.legend(frameon=False)
     
-    correlations = efficient_pearsonr(x, surrs.T, nan_policy='omit')[0]
+    correlations = pearsonr(x, surrs)[0]
     middle.hist(correlations, bins=np.linspace(-1, 1, max(11, len(surrs) // 10)),
                 color=SURROGATE_COLOR, alpha=0.7)
     middle.axvline(correlations.mean(), color='r', ls='--', label='Mean')
