@@ -47,12 +47,8 @@ def _print(cmd, shell='True'):
     return output.splitlines()
 
 def is_string_like(obj):
-    """ Check whether `obj` behaves like a string. """
-    try:
-        obj + ''
-    except (TypeError, ValueError):
-        return False
-    return True
+    """ Whether `obj` is a string, such as a filename """
+    return isinstance(obj, str)
 
 def get_schaefer(vers='fsaverage5', data_dir=None, networks='7', scale=400):
     """

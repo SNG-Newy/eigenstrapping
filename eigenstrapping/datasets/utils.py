@@ -1,196 +1,142 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Utility functions for downloading datasets from OSF
+Finding the files of the datasets, which are listed in osf.json
 """
-import os
-import re
-from collections import defaultdict
-from pkg_resources import resource_filename
 import json
+import os
+from pathlib import Path
 
-MATCH = re.compile(
-    r'space-(\S+)_(?:den|res)-(\d+[k|m]{1,2})_'
-)
+FILE_LIST = Path(__file__).with_name('osf.json')
+
+def _as_list(value):
+    """ Put a single value in a list, and leave lists as they are """
+    return [value] if isinstance(value, str) else list(value)
+
+def _file_url(address):
+    """
+    Web address of a file. In osf.json this is a string, or a list of the OSF
+    project, storage provider and file ID.
+    """
+    if address is None or isinstance(address, str):
+        return address
+    
+    project, provider, file_id = address
+    if provider == 'googledrive':
+        return f'https://osf.io/download/{file_id}'
+    
+    return f'https://files.osf.io/v1/resources/{project}/providers/{provider}/{file_id}'
 
 def _groupby_match(fnames):
-    """"
-    Groups files in `fnames` by (space, res/den)
+    """
+    Sort files by the space and density (or resolution) given in their names,
+    e.g. ``space-fsaverage_den-10k_hemi-lh_pial.surf.gii``.
 
     Parameters
     ----------
-    fnames : list-of-str
-        Filenames to be grouped
-    return_single : bool, optional
-        If there is only group of filenames return a list instead of a dict.
-        Default: False
+    fnames : list of str
+        Names of the files
 
     Returns
     -------
-    groups : dict-of-str
-        Where keys are tuple (source, desc, space, res/den) and values are
-        lists of filenames
+    dict or list or str
+        Files for each (space, density), where a group with only one file has
+        its name instead of a list. If there is only one group, then only its
+        files are returned.
+
     """
-
-    out = defaultdict(list)
-    for fn in fnames:
-        out[MATCH.search(fn).groups()].append(fn)
-
-    out = {k: v if len(v) > 1 else v[0] for k, v in out.items()}
+    groups = {}
+    for fname in fnames:
+        fields = dict(part.split('-', 1) for part in Path(fname).name.split('_') if '-' in part)
+        key = (fields.get('space'), fields.get('den', fields.get('res')))
+        groups.setdefault(key, []).append(fname)
     
-    if len(out) == 1:
-        out = list(out.values())[0]
-
-    return out
-
-def _osfify_urls(data):
-    """
-    Formats `data` object with OSF API URL
-
-    Parameters
-    ----------
-    data : object
-        If dict with a `url` key, will format OSF_API with relevant values
-    return_restricted : bool, optional
-        Whether to return restricted annotations. These will only be accesible
-        with a valid OSF token. Default: True
-
-    Returns
-    -------
-    data : object
-        Input data with all `url` dict keys formatted
-    """
-
-    OSF_API = "https://files.osf.io/v1/resources/{}/providers/{}/{}"
-    DRIVE_FORMAT = "https://osf.io/download/{}"
-
-    if isinstance(data, str) or data is None:
-        return data
-    elif 'url' in data:
-        # if url is None then we this is a malformed entry and we should ignore
-        if data['url'] is None:
-            return
-        # if the url isn't a string assume we're supposed to format it
-        elif not isinstance(data['url'], str):
-            data['url'] = OSF_API.format(*data['url'])
-            if 'googledrive' in data['url']:
-                data['url'] = DRIVE_FORMAT.format(data['url'].split('/')[-1])
-
-    try:
-        for key, value in data.items():
-            data[key] = _osfify_urls(value)
-    except AttributeError:
-        for n, value in enumerate(data):
-            data[n] = _osfify_urls(value)
-        # drop the invalid entries
-        data = [d for d in data if d is not None]
-        
-    return data
+    groups = {key: files if len(files) > 1 else files[0] for key, files in groups.items()}
+    if len(groups) == 1:
+        return next(iter(groups.values()))
+    
+    return groups
 
 def get_data_dir(data_dir=None):
     """
-    Gets path to eigenstrapping directory
+    Get the folder for downloaded data, and create it if it does not exist.
 
     Parameters
     ----------
     data_dir : str, optional
-        Path to use as data directory. If not specified, will check for
-        environmental variable 'EIGEN_DATA'; if that is not set, will
-        use `~/neuromaps-data` instead. Default: None
+        Folder to use. Default is the one named by the environment variable
+        EIGEN_DATA or, without that, ``~/eigenstrapping-data``
 
     Returns
     -------
-    data_dir : str
-        Path to use as data directory
-    """
+    str
+        Path of the folder
 
+    """
     if data_dir is None:
-        data_dir = os.environ.get('EIGEN_DATA',
-                                  os.path.join('~', 'eigenstrapping-data'))
-    data_dir = os.path.expanduser(data_dir)
-    if not os.path.exists(data_dir):
-        os.makedirs(data_dir)
+        data_dir = os.getenv('EIGEN_DATA', '~/eigenstrapping-data')
+    folder = Path(data_dir).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    
+    return str(folder)
 
-    return data_dir
-
-def _match_files(info, **kwargs):
+def _match_files(info, *, den=None, res=None, tags=None, **fields):
     """
-    Matches datasets in `info` to relevant keys
+    Choose the files that have all of the requested properties.
 
     Parameters
     ----------
-    info : list-of-dict
-        Information on files
-    kwargs : key-value pairs
-        Values of data in `info` on which to match
+    info : list of dict
+        Properties of each file
+    den, res : str or list of str, optional
+        Accepted densities and resolutions. A file has one or the other, so it
+        is chosen if either is accepted.
+    tags : str or list of str, optional
+        Tags that a file must have, all of them if there are several
+    fields : str or list of str
+        Accepted values of any other property, e.g. ``hemi='lh'``. All files
+        with that property are accepted if the value is 'all'.
 
     Returns
     -------
-    matched : list-of-dict
-        Annotations with specified values for keys
+    list of dict
+        Properties of the chosen files
+
     """
-
-    # tags should always be a list
-    tags = kwargs.get('tags')
-    if tags is not None and isinstance(tags, str):
-        kwargs['tags'] = [tags]
-        
-    # 'den' and 'res' are a special case because these are mutually exclusive
-    # values (only one will ever be set for a given annotation) so we want to
-    # match on _either_, not both, if and only if both are provided as keys.
-    # if only one is specified as a key then we should exclude the other!
-    denres = []
-    for vals in (kwargs.get('den'), kwargs.get('res')):
-        vals = [vals] if isinstance(vals, str) else vals
-        if vals is not None:
-            denres.extend(vals)
-
-    out = []
-    for dset in info:
-        match = True
-        for key in ('space', 'hemi', 'tags', 'format'):
-            comp, value = dset.get(key), kwargs.get(key)
-            if value is None:
-                continue
-            elif value is not None and comp is None:
-                match = False
-            elif isinstance(value, str):
-                if value != 'all':
-                    match = match and comp == value
-            else:
-                func = all if key == 'tags' else any
-                match = match and func(f in comp for f in value)
-        if len(denres) > 0:
-            match = match and (dset.get('den') or dset.get('res')) in denres
-        if match:
-            out.append(dset)
-
-    return out
+    sizes = [size for option in (den, res) if option is not None for size in _as_list(option)]
+    fields = {key: value for key, value in fields.items() if value is not None}
+    
+    def is_wanted(entry):
+        if sizes and 'all' not in sizes and (entry.get('den') or entry.get('res')) not in sizes:
+            return False
+        if tags is not None and tags != 'all':
+            if not set(_as_list(tags)) <= set(_as_list(entry.get('tags') or [])):
+                return False
+        return all(
+            entry.get(key) is not None and (value == 'all' or entry[key] in _as_list(value))
+            for key, value in fields.items())
+    
+    return [entry for entry in info if is_wanted(entry)]
 
 def get_dataset_info(name):
     """
-    Returns information for requested dataset `name`
+    Get the properties of all files in a dataset.
 
     Parameters
     ----------
     name : str
-        Name of dataset
+        Name of the dataset, e.g. 'eigenmodes'
 
     Returns
     -------
-    dataset : dict or list-of-dict
-        Information on requested data
+    list of dict
+        Properties of each file that can be downloaded, including its `url`
+
     """
-
-    fn = resource_filename('eigenstrapping',
-                           os.path.join('datasets', 'osf.json'))
-    with open(fn) as src:
-        osf_resources = _osfify_urls(json.load(src))
-
-    try:
-        resource = osf_resources[name]
-    except KeyError:
-        raise KeyError("Provided dataset '{}' is not valid. Must be one of: {}"
-                       .format(name, sorted(osf_resources.keys())))
-
-    return resource
+    datasets = json.loads(FILE_LIST.read_text())
+    if name not in datasets:
+        raise KeyError(f'there is no dataset "{name}", the options are {sorted(datasets)}')
+    
+    files = [dict(entry, url=_file_url(entry['url'])) for entry in datasets[name]]
+    
+    return [entry for entry in files if entry['url'] is not None]

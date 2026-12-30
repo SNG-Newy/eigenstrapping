@@ -7,8 +7,6 @@ Eigenmode resampling on the cortex
 from .utils import (
     _get_eigengroups,
     eigen_decomposition,
-    transform_to_spheroid,
-    transform_to_ellipsoid,
     normalize_data,
     )
 
@@ -37,7 +35,7 @@ from lapy import TetMesh, Solver
 from scipy.interpolate import griddata
 from scipy.spatial.distance import cdist
 from sklearn.linear_model import LinearRegression
-from .rotations import rotate_matrix
+from .rotations import rotate_matrix, rotate_coefficients
 
 cmap = plt.get_cmap('viridis')
 
@@ -195,6 +193,10 @@ class SurfaceEigenstrapping:
             are computed
         - reconstruct the null data by multiplying the original coefficients
             by the new eigenmodes
+            NOTE: the same map is obtained by applying the rotations to the
+            coefficients and keeping the original eigenmodes. This is how it
+            is computed, as it is much faster. The new eigenmodes themselves
+            are given by `generate(output_modes=True)`
         - resamples the null data by performing rank-ordering to replicate
             the reconstructed data term, then adds the noise term back into the
             null data to produce a surrogate that replicates the original
@@ -305,6 +307,23 @@ class SurfaceEigenstrapping:
         ``scikit-sparse`` and ``libsuitesparse-dev`` to be installed. See 
         https://github.com/scikit-sparse/scikit-sparse for more information.
         
+    truncate_modes : bool, optional
+        Whether to keep only the eigengroups with wavelengths of at least
+        2*FWHM of `data`. See :func:`eigenstrapping.geometry.truncate_emodes`.
+        Requires `surface` and ``wb_command``. The estimated 2*FWHM is stored
+        in ``self.fwhm``. Default False.
+        
+    truncate_args : dict, optional
+        Further arguments to :func:`eigenstrapping.geometry.truncate_emodes`,
+        e.g. ``{'per_spectrum': 0.9}``. Default None.
+        
+    rescale_exponent : float, optional
+        Exponent `s` of the eigenvalue rescaling. Modes are divided by
+        ``evals**(s/2)`` before rotation and multiplied by it afterwards.
+        The default of 1 is the published method. If modal power falls as
+        ``evals**(-s)``, that value of `s` gives every rescaled coefficient in
+        a group the same variance, which the rotations assume.
+        
     Raises
     ------
     ValueError : Inappropriate inputs
@@ -317,9 +336,10 @@ class SurfaceEigenstrapping:
                  truncate_modes=False, ret_fwhm=False, truncate_args=None, 
                  save_rotations=False, parcellation=None, 
                  normalize=True, use_nn=False, nn_method='original', 
-                 eigen_perms=None):
+                 eigen_perms=None, rescale_exponent=1.0):
         
         # initialization of variables
+        self.surface_file = self.surface = None
         if surface is None:
             print("No surface given, expecting precomputed eigenvalues and eigenmodes")
             if evals is None or emodes is None:
@@ -358,6 +378,8 @@ class SurfaceEigenstrapping:
         self.nn_method = nn_method
         self.eigen_perms = eigen_perms
         self.truncate_args = truncate_args
+        self.rescale_exponent = rescale_exponent
+        self.fwhm = None
         
         self._lm = LinearRegression(fit_intercept=True)
         self.add_res = add_res
@@ -441,9 +463,14 @@ class SurfaceEigenstrapping:
         # truncate eigenmodes at nearest eigengroup
         if self.truncate_modes:
             if self.surface is None:
-                raise ValueError('in order to compute kernel density estimate for data re:\n'
+                raise ValueError('in order to estimate the FWHM of data re:\n'
                                  'number of modes (groups) to use, surface geometry must be given.')
-            self.fwhm, self.emodes, self.evals = truncate_emodes(self.data_no_mwall, self.surface, self.emodes, self.evals, mask=self.medial_wall, seed=self._rs, ret_fwhm=self.ret_fwhm, **self.truncate_args)
+            truncated = truncate_emodes(self.surface_file, self.data, self.emodes, self.evals, mask=self.medial_wall, ret_fwhm=True, **(self.truncate_args or {}))
+            # `fwhm` is not returned when truncating by `per_spectrum`
+            if len(truncated) == 3:
+                self.fwhm = truncated[0]
+            self.evals, self.emodes = truncated[-2:]
+            self.num_modes = len(self.evals)
 
         self._emodes = copy.deepcopy(self.emodes)
         self._emodes = self._emodes[self.medial_wall]
@@ -480,17 +507,14 @@ class SurfaceEigenstrapping:
         ``self.medial_wall``.
 
         """
-        rs = self._rs.randint(np.iinfo(np.int32).max, size=n)
+        seeds = self._rs.randint(np.iinfo(np.int32).max, size=n)
         if self.use_nn is True or self.eigen_perms is not None:
             if self.eigen_perms is None:
                 self.eigen_perms = gen_eigensamples(self.emodes, self.evals, mask=self.medial_wall, num_modes=self.num_modes,
-                                                n_rotate=n, method=self.nn_method, n_jobs=self.n_jobs)
-        surrs = np.row_stack(
-            Parallel(self.n_jobs)(
-                    delayed(self._call_method)(rs=i) for i in rs
-            )
-        )
-        return np.asarray(surrs.squeeze())
+                                                n_rotate=n, method=self.nn_method, seed=self._rs,
+                                                n_jobs=self.n_jobs)
+        jobs = [delayed(self._call_method)(rs=seed) for seed in seeds]
+        return np.vstack(Parallel(n_jobs=self.n_jobs)(jobs)).squeeze()
     
     def _call_method(self, rs=None):
         """ Subfunction """
@@ -506,6 +530,14 @@ class SurfaceEigenstrapping:
         """
         Generate eigensphere resampled surrogate.
 
+        Parameters
+        ----------
+        output_modes : bool, optional
+            Return the rotated modes instead of a surrogate. From the same
+            random state, these modes and the original coefficients give the
+            surrogate before amplitude adjustment (if `randomize` is False).
+            Default False
+
         Returns
         -------
         surrogate_data : np.ndarray
@@ -513,59 +545,33 @@ class SurfaceEigenstrapping:
 
         """
         # initialize data
-        data = copy.deepcopy(self.data_no_mwall)
-        emodes = copy.deepcopy(self._emodes)
-        evals = self.evals
+        data = self.data_no_mwall
+        emodes = self._emodes
         groups = self.groups
         mask = self.medial_wall
         coeffs = copy.deepcopy(self.coeffs)
-        reconstructed_data = copy.deepcopy(self.reconstructed_data)
-        #residuals = copy.deepcopy(self.residuals)
         
-        if self.eigen_perms is None:
-            # initialize the new modes
-            new_modes = np.zeros_like(emodes)
-            # resample the hypersphere (except for groups 1 and 2)
-            for idx in range(len(groups)):
-                if idx > 100:
-                    gen = True
-                group_modes = emodes[:, groups[idx]]
-                group_evals = evals[groups[idx]]
-                p = group_modes
-                # else, transform to spheroid and index the angles properly
-                if self.normalize:
-                    p = transform_to_spheroid(group_evals, group_modes)
-                
-                p_rot = self.rotate_modes(p, gen=True)
-                
-                # transform back to ellipsoid
-                if self.normalize:
-                    p_rot = transform_to_ellipsoid(group_evals, p_rot)
-                
-                new_modes[:, groups[idx]] = p_rot
-            
-            if output_modes:
-                return new_modes            
-        
-        else:
-            new_modes = spin_single(
+        if self.eigen_perms is not None:
+            emodes = spin_single(
                 self.emodes, 
-                evals, 
+                self.evals, 
                 mask=mask, 
-                eigen_perms=self.eigen_perms[self._rs.randint(0, len(self.eigen_perms))],
+                eigen_spins=self.eigen_perms[self._rs.randint(0, len(self.eigen_perms))],
                 num_modes=self.num_modes,
                 return_masked=True,
                 )
-        # matrix multiply the estimated coefficients by the new modes
-        surrogate = np.zeros_like(self.data)*np.nan # original data
+        elif output_modes:
+            return self._rotated_modes()
         
         if self.randomize:
             for i in range(len(groups)):
                 coeffs[groups[i]] = self._rs.permutation(coeffs[groups[i]])
         
-        # adjust weights based on matching the power spectral density of
-        # the original data
-        surrogate[mask] = coeffs @ new_modes.T
+        if self.eigen_perms is None:
+            coeffs = rotate_coefficients(coeffs, groups, self._mode_scale(), seed=self._rs)
+        
+        surrogate = np.zeros_like(self.data)*np.nan # original data
+        surrogate[mask] = emodes @ coeffs
             
         # Mask the data and surrogate_data excluding the medial wall
         surr_no_mwall = copy.deepcopy(surrogate)
@@ -580,9 +586,7 @@ class SurfaceEigenstrapping:
         #     surr_no_mwall[surr_ranks] = data[data_ranks]
         
         if self.resample:  # resample values from empirical map
-            sorted_map = np.sort(data)
-            ii = np.argsort(surr_no_mwall)
-            np.put(surr_no_mwall, ii, sorted_map)
+            surr_no_mwall[surr_no_mwall.argsort()] = np.sort(data)
         else: # force match the minimum and maximum
             sf = (np.nanmax(data) - np.nanmin(data)) / (np.nanmax(surr_no_mwall) - np.nanmin(surr_no_mwall))
             shift = np.nanmin(data) - sf * np.nanmin(surr_no_mwall)
@@ -609,6 +613,22 @@ class SurfaceEigenstrapping:
         output_surr[mask] = surr_no_mwall
         
         return output_surr.squeeze()
+    
+    def _mode_scale(self):
+        """ Scale of each mode in the eigenvalue rescaling """
+        if self.normalize:
+            return self.evals**(self.rescale_exponent / 2)
+        
+        return np.ones_like(self.evals)
+    
+    def _rotated_modes(self):
+        """ Rotate the modes of each group between the two rescaling steps """
+        scale = self._mode_scale()
+        new_modes = np.zeros_like(self._emodes)
+        for g in self.groups:
+            new_modes[:, g] = self.rotate_modes(self._emodes[:, g] / scale[g]) * scale[g]
+        
+        return new_modes
     
     def eigen_decomposition(self, method='matrix'):
         """
@@ -651,14 +671,93 @@ class SurfaceEigenstrapping:
 
         """
         if gen is True:
-            return rotate_matrix(emodes)
+            return rotate_matrix(emodes, seed=self._rs)
         
         mu = emodes.shape[1]
         if mu % 2 == 0 or mu == 1:
-            return rotate_matrix(emodes)
+            return rotate_matrix(emodes, seed=self._rs)
         
         l = (mu - 1) // 2
         return np.dot(emodes, self._loader.get_random_rotation(l))
+    
+    def homogeneity_test(self, labels, n=1000):
+        """
+        Test the assumption behind the surrogates: that the statistics of the
+        map are the same everywhere on the surface, so that rotated versions of
+        the map are as likely as the map itself.
+        
+        The log variance of the map in each region of `labels` and, if a surface
+        was given, its log mean squared gradient along mesh edges are compared
+        with the same quantities in `n` surrogates. A small p-value means that
+        the variance or smoothness of the map differs between regions by more
+        than the surrogates allow, in which case p-values from the surrogates
+        may be too small. A large p-value does not prove homogeneity.
+        
+        Uses the map as reconstructed by the modes, before amplitude
+        adjustment or addition of residuals.
+        
+        Parameters
+        ----------
+        labels : np.ndarray of shape (n_vertices,)
+            Region of each vertex, for the whole surface. Vertices with label 0
+            and in the medial wall are ignored.
+        n : int, optional
+            Number of surrogates. Default 1000
+        
+        Returns
+        -------
+        pvalue : float
+            P-value of the test
+        zscores : np.ndarray of shape (n_regions,) or (2, n_regions)
+            Variance (first row) and roughness (second row, if a surface was
+            given) of the map in each region, relative to the surrogates
+        
+        """
+        labels = np.asarray(labels).squeeze()
+        if labels.shape != self.medial_wall.shape:
+            raise ValueError('`labels` must have one value per vertex of the surface')
+        labels = labels[self.medial_wall]
+        regions = np.unique(labels[labels != 0])
+        if len(regions) < 2:
+            raise ValueError('`labels` must contain at least two regions')
+        
+        def averager(lab):
+            member = (regions[:, None] == lab).astype(float)
+            count = member.sum(axis=1, keepdims=True)
+            if np.any(count < 2):
+                raise ValueError('every region must contain at least two vertices and mesh edges')
+            return member / count
+        
+        vertex_mean = averager(labels)
+        if self.surface is not None:
+            xyz, faces = self.surface
+            edges = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [0, 2]]])
+            edges = np.unique(np.sort(edges, axis=1), axis=0)
+            edges = edges[self.medial_wall[edges].all(axis=1)]
+            length = np.linalg.norm(xyz[edges[:, 0]] - xyz[edges[:, 1]], axis=1)
+            i, j = (np.cumsum(self.medial_wall) - 1)[edges].T
+            edge_mean = averager(np.where(labels[i] == labels[j], labels[i], 0))
+        
+        def features(coeffs):
+            y = self._emodes @ coeffs
+            out = [np.log(vertex_mean @ (y - y.mean())**2)]
+            if self.surface is not None:
+                out.append(np.log(edge_mean @ ((y[i] - y[j]) / length)**2))
+            return np.array(out)
+        
+        coeffs = np.asarray(self.coeffs).squeeze()
+        scale = self._mode_scale()
+        samples = [features(coeffs)]
+        for _ in range(n):
+            samples.append(features(rotate_coefficients(coeffs, self.groups, scale, seed=self._rs)))
+        
+        # standardizing over the map and its surrogates together keeps them exchangeable
+        samples = np.array(samples)
+        zscores = (samples - samples.mean(axis=0)) / samples.std(axis=0)
+        stat = (zscores**2).sum(axis=(1, 2))
+        pvalue = (1 + np.sum(stat[1:] >= stat[0] * (1 - 1e-9))) / (n + 1)
+        
+        return pvalue, zscores[0].squeeze()
         
     def resample_eigenspace(self, emodes, distribution='normal'):
         """
@@ -845,6 +944,10 @@ class VolumetricEigenstrapping:
             are computed
         - reconstruct the null data by multiplying the original coefficients
             by the new eigenmodes
+            NOTE: the same map is obtained by applying the rotations to the
+            coefficients and keeping the original eigenmodes. This is how it
+            is computed, as it is much faster. The new eigenmodes themselves
+            are given by `generate(output_modes=True)`
         - resamples the null data by performing rank-ordering to replicate
             the reconstructed data term, then adds the noise term back into the
             null data to produce a surrogate that replicates the original
@@ -1068,6 +1171,8 @@ class VolumetricEigenstrapping:
         self.residuals = self.masked_data - self.reconstructed_data
         
         self.psd = compute_psd(self.masked_data, self._emodes)
+        # inner products of the modes, used to rotate the coefficients
+        self._gram = self._emodes.T @ self._emodes
         # find eigengroups
         self.groups = _get_eigengroups(self.emodes)
         self._lm = LinearRegression(fit_intercept=True)
@@ -1094,13 +1199,9 @@ class VolumetricEigenstrapping:
 
         """
         
-        rs = self._rs.randint(np.iinfo(np.int32).max, size=n)
-        surrs = np.row_stack(
-            Parallel(self.n_jobs)(
-                delayed(self._call_method)(rs=i) for i in rs
-            )
-        )        
-        return np.asarray(surrs.squeeze())
+        seeds = self._rs.randint(np.iinfo(np.int32).max, size=n)
+        jobs = [delayed(self._call_method)(rs=seed) for seed in seeds]
+        return np.vstack(Parallel(n_jobs=self.n_jobs)(jobs)).squeeze()
     
     def _call_method(self, rs=None):
         # reset randomstate
@@ -1125,7 +1226,7 @@ class VolumetricEigenstrapping:
             Array containing rotated vectors for each pair.
 
         """
-        return rotate_matrix(emodes)
+        return rotate_matrix(emodes, seed=self._rs)
     
     def generate(self, output_modes=False):
         """
@@ -1143,52 +1244,50 @@ class VolumetricEigenstrapping:
 
         """
         
-        # initialize data
-        emodes = copy.deepcopy(self._emodes)
-        evals = self.evals
-        groups = self.groups
-        coeffs = copy.deepcopy(self.coeffs)
-        reconstructed_data = copy.deepcopy(self.reconstructed_data)
-        residuals = copy.deepcopy(self.residuals)
-        
-        # initialize the new modes
-        new_modes = np.zeros_like(emodes)
-        
-        # resample the hypersphere
-        for idx in range(len(groups)):
-            group_modes = emodes[:, groups[idx]]
-            group_evals = evals[groups[idx]]
-            
-            # else, transform to spheroid and index the angles properly
-            group_new_modes = transform_to_spheroid(group_evals, group_modes)
-            p = group_new_modes / np.linalg.norm(group_modes, axis=0)
-            
-            p = self.rotate_modes(p)
-            
-            # transform back to ellipsoid
-            group_ellipsoid_modes = transform_to_ellipsoid(group_evals, p)
-            
-            new_modes[:, groups[idx]] = group_ellipsoid_modes / np.linalg.norm(group_ellipsoid_modes, axis=0) 
-        
         if output_modes:
-            return new_modes
+            return self._rotated_modes()
         
+        coeffs = copy.deepcopy(self.coeffs)
         if self.randomize:
-            for i in range(len(groups)):
-                coeffs[groups[i]] = self._rs.permutation(coeffs[groups[i]])
+            for g in self.groups:
+                coeffs[g] = self._rs.permutation(coeffs[g])
                 
-        surrogate = coeffs @ new_modes.T
+        surrogate = self._emodes @ self._rotate_coeffs(coeffs)
         
         if self.resample:
-            data_ranks = reconstructed_data.argsort()[::-1]
-            surr_ranks = surrogate.argsort()[::-1]
-            
-            surrogate[surr_ranks] = reconstructed_data[data_ranks]
+            surrogate[surrogate.argsort()] = np.sort(self.reconstructed_data)
             
         if self.permute:
-            surrogate = surrogate + self._rs.permutation(residuals)
+            surrogate = surrogate + self._rs.permutation(self.residuals)
             
         return surrogate.squeeze()
+    
+    def _rotated_modes(self):
+        """ Rotate the modes of each group and scale the new modes to unit length """
+        new_modes = np.zeros_like(self._emodes)
+        for g in self.groups:
+            scale = np.sqrt(self.evals[g])
+            modes = self._emodes[:, g]
+            modes = self.rotate_modes(modes / (scale * np.linalg.norm(modes, axis=0))) * scale
+            new_modes[:, g] = modes / np.linalg.norm(modes, axis=0)
+        
+        return new_modes
+    
+    def _rotate_coeffs(self, coeffs):
+        """
+        Coefficients that give, with the original modes, the map that `coeffs`
+        gives with the modes from ``_rotated_modes``. The lengths of the new
+        modes come from the inner products of the original modes.
+        """
+        rotated = np.zeros_like(coeffs)
+        for g in self.groups:
+            scale = np.sqrt(self.evals[g])
+            gram = self._gram[np.ix_(g, g)]
+            weights = self.rotate_modes(np.diag(1 / (scale * np.sqrt(np.diag(gram))))) * scale
+            length = np.sqrt(np.sum(weights * (gram @ weights), axis=0))
+            rotated[g] = weights @ (coeffs[g] / length)
+        
+        return rotated
     
     def resample_data(self, data, method='linear', vector=False):
         """
@@ -1465,42 +1564,35 @@ class VolumetricEigenstrapping:
     
     def calculate_distance_matrix(self, return_data=False):
         """
-        Calculates Euclidean distance matrix and index memmap files of ROI,
-        also returns data masked by ROI.
+        Calculates the Euclidean distances between all voxels of the ROI.
 
         Parameters
         ----------
-        outdir : str, optional
-            Output directory of distance and index np.memmap files.
+        return_data : bool, optional
+            Also return the data in the ROI. Default False
 
         Returns
         -------
-        masked_data : (N,)
-            
-        dist : np.memmap
-            Distance memmap matrix.
-        index : str
-            Distance index memmap matrix
+        masked_data : np.ndarray of shape (N,)
+            Data in the ROI, if `return_data` is True
+        dist : np.memmap of shape (N, N)
+            Distances from each voxel, in increasing order
+        index : np.memmap of shape (N, N)
+            Voxels that the distances in `dist` belong to
 
         """
-        affine = self.affine
         mask = self.mask
-        
         xyz = self.xyz
-        #xyz = self.inds_all
-        distout = tempfile.NamedTemporaryFile(suffix='.mmap')
-        dist = np.memmap(distout, mode='w+', dtype='float32',
-                         shape=(np.shape(xyz)[0], np.shape(xyz)[0]))
-        indout = tempfile.NamedTemporaryFile(suffix='.mmap')
-        index = np.memmap(indout, mode='w+', dtype='int32',
-                         shape=(np.shape(xyz)[0], np.shape(xyz)[0]))
+        n_voxels = len(xyz)
+        dist, index = (
+            np.memmap(tempfile.NamedTemporaryFile(suffix='.mmap'), mode='w+',
+                      dtype=dtype, shape=(n_voxels, n_voxels))
+            for dtype in ('float32', 'int32'))
         
-        for n, row in enumerate(xyz):
-            xyz_dist = cdist(row[None], xyz).astype('float32')
-            index[n] = np.argsort(xyz_dist, axis=-1).astype('int32')
-            dist[n] = xyz_dist[:, index[n]]
-            dist.flush()
-            index.flush()       
+        for i in range(n_voxels):
+            distances = cdist(xyz[i:i + 1], xyz)[0].astype('float32')
+            index[i] = distances.argsort()
+            dist[i] = distances[index[i]]
         
         masked_data = self.data_array[mask]
         

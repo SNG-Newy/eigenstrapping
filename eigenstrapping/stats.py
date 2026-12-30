@@ -9,48 +9,76 @@ from neuromaps.stats import compare_images
 def compare_maps(src, trg, metric='pearsonr', ignore_zero=True, nulls=None,
                    nan_policy='omit', return_nulls=False):
     """
-    Compares images `src` and `trg`. Wrapper for `neuromaps.compare_images()`
-
-    If `src` and `trg` represent data from multiple hemispheres the data are
-    concatenated across hemispheres prior to comparison
+    Correlates two brain maps and, given surrogates of the first, tests the
+    correlation against them. Calls :func:`neuromaps.stats.compare_images` with
+    `nulls` transposed, so that surrogates from this package can be passed as
+    they are.
 
     Parameters
     ----------
-    src, trg : tuple or str or os.PathLike or img_like or array-like
-        Images (nib.Nifti1Image or nib.GiftiImage) or parcellated data
-        to be compared.
-    metric : {'pearsonr', 'spearmanr', callable}, optional
-        Type of similarity metric to use to compare `src` and `trg` images. If
-        a callable function is provided it must accept two inputs and return a
-        single value (the similarity metric). Default: 'pearsonr'
+    src, trg : array-like or image or filename, or tuple of these
+        The two maps. A tuple holds the left and right hemispheres, which are
+        analysed together.
+    metric : str or callable, optional
+        'pearsonr', 'spearmanr', or a function of two maps that returns one
+        number. Default 'pearsonr'
     ignore_zero : bool, optional
-        Whether to perform comparisons ignoring all zero values in `src` and
-        `trg` data. Default: True
-    nulls : array_like, optional
-        Null data for `src` to use in generating a non-parametric p-value.
-        If not specified a parameteric p-value is generated. Default: None
-    nan_policy : {'propagate', 'raise', 'omit'}, optional
-        Defines how to handle when input contains nan. 'propagate' propagates
-        the nan values to the callable metric (will return nan if the metric
-        is `spearmanr` `or pearsonr`), 'raise' throws an error, 'omit' performs
-        the calculations ignoring nan values. Default: 'omit'
+        Leave out the vertices where either map is zero, such as those of the
+        medial wall. Default True
+    nulls : np.ndarray of shape (n_surrogates, n_vertices)
+        Surrogates of `src`
+    nan_policy : str, optional
+        What to do with vertices where either map is NaN: leave them out
+        ('omit'), raise an error ('raise') or use them ('propagate').
+        Default 'omit'
     return_nulls : bool, optional
-        Whether to return the null distribution of comparisons. Can only be set
-        to `True` if `nulls` is not None. Default: False
+        Also return the correlations of the surrogates. Default False
 
     Returns
     -------
     similarity : float
-         Comparison metric between `src` and `trg`
+        Value of `metric` for the two maps
     pvalue : float
-        The p-value of `similarity`, if `nulls` is not None
-    nulls : (n_perm, ) array_like
-        Null distribution of similarity metrics. Only returned if
-        `return_nulls` is True.
+        P-value from the surrogates
+    nulls : np.ndarray of shape (n_surrogates,)
+        Value of `metric` for each surrogate, if `return_nulls` is True
     """
     
     return compare_images(src, trg, metric=metric, ignore_zero=ignore_zero, 
                     nulls=nulls.T, nan_policy=nan_policy, return_nulls=return_nulls)
+
+def compare_maps_both(src, trg, src_nulls, trg_nulls, **kwargs):
+    """
+    Compares images `src` and `trg` using surrogates of each, and reports the
+    larger of the two p-values.
+
+    If the maps are independent, the larger p-value controls the false positive
+    rate when the surrogates of *either* map are valid; it is not necessary to
+    know which. The surrogates of `src` and `trg` may come from different null
+    models. It gives no protection if both sets of surrogates are invalid.
+
+    Parameters
+    ----------
+    src, trg : tuple or str or os.PathLike or img_like or array-like
+        Images or parcellated data to be compared
+    src_nulls, trg_nulls : array_like
+        Null data for `src` and for `trg`
+    kwargs
+        Passed to :func:`compare_maps`, except `nulls` and `return_nulls`
+
+    Returns
+    -------
+    similarity : float
+        Value of `metric` for the two maps
+    pvalue : float
+        The larger of the two p-values
+    pvalues : tuple of float
+        P-values from `src_nulls` and from `trg_nulls`
+    """
+    similarity, p_src = compare_maps(src, trg, nulls=src_nulls, **kwargs)
+    _, p_trg = compare_maps(trg, src, nulls=trg_nulls, **kwargs)
+
+    return similarity, max(p_src, p_trg), (p_src, p_trg)
 
 def gpd_inference(perms, stat=0.15, per=0.10):
     """
@@ -205,163 +233,134 @@ def ks(x, nulls, flatten=True):
         return np.asarray(ks_nulls).flatten()
     
     return np.asarray(ks_nulls)
+
+def _as_rows(X, Y):
+    """ Make both inputs 2-D and check that their rows have the same length """
+    if not (isinstance(X, np.ndarray) and isinstance(Y, np.ndarray)):
+        raise TypeError('both inputs must be numpy arrays')
+    X, Y = np.atleast_2d(X), np.atleast_2d(Y)
+    if X.shape[1] != Y.shape[1]:
+        raise ValueError(f'rows of the inputs differ in length: {X.shape[1]} and {Y.shape[1]}')
     
-""" Functions for performing statistical inference using surrogate maps. """
-
-import numpy as np
-from scipy.stats import rankdata
-
-__all__ = ['spearmanr', 'pearsonr', 'pairwise_r', 'nonparp']
-
-
-def spearmanr(X, Y):
-    """
-    Multi-dimensional Spearman rank correlation between rows of `X` and `Y`.
-
-    Parameters
-    ----------
-    X : (N,P) np.ndarray
-    Y : (M,P) np.ndarray
-
-    Returns
-    -------
-    (N,M) np.ndarray
-
-    Raises
-    ------
-    TypeError : `X` or `Y` is not array_like
-    ValueError : `X` and `Y` are not same size along second axis
-
-    """
-    if not isinstance(X, np.ndarray) or not isinstance(Y, np.ndarray):
-        raise TypeError('X and Y must be numpy arrays')
-
-    if X.ndim == 1:
-        X = X.reshape(1, -1)
-    if Y.ndim == 1:
-        Y = Y.reshape(1, -1)
-
-    n = X.shape[1]
-    if n != Y.shape[1]:
-        raise ValueError('X and Y must be same size along axis=1')
-
-    return pearsonr(rankdata(X, axis=1), rankdata(Y, axis=1))
-
+    return X, Y
 
 def pearsonr(X, Y, ddof=1, nan_policy='omit'):
     """
-    Multi-dimensional Pearson correlation between rows of `X` and `Y`.
+    Pearson correlation of every map in `X` with every map in `Y`.
 
     Parameters
     ----------
-    X : (N,P) np.ndarray
-    Y : (M,P) np.ndarray
+    X, Y : np.ndarray of shape (n_vertices,) or (n_maps, n_vertices)
+        Maps to correlate, one per row
+    ddof : int, optional
+        Has no effect, since it cancels in a correlation
+    nan_policy : {'omit', 'raise', 'propagate'}, optional
+        For each pair of maps, leave out the vertices where either is NaN,
+        raise an error, or return NaN. Default 'omit'
 
     Returns
     -------
-    (N,M) np.ndarray
-
-    Raises
-    ------
-    TypeError : `X` or `Y` is not array_like
-    ValueError : `X` and `Y` are not same size along second axis
+    np.ndarray of shape (n_maps in `X`, n_maps in `Y`)
+        Correlation coefficients
 
     """
-    if not isinstance(X, np.ndarray) or not isinstance(Y, np.ndarray):
-        raise TypeError('X and Y must be numpy arrays')
+    X, Y = _as_rows(X, Y)
+    if nan_policy not in ('omit', 'raise', 'propagate'):
+        raise ValueError(f"`nan_policy` must be 'omit', 'raise' or 'propagate', not {nan_policy!r}")
+    
+    missing = np.isnan(X).any() or np.isnan(Y).any()
+    if missing and nan_policy == 'raise':
+        raise ValueError('the maps contain NaNs')
+    
+    if missing and nan_policy == 'omit':
+        use_x, use_y = (~np.isnan(X)).astype(float), (~np.isnan(Y)).astype(float)
+        # centring first limits rounding error in the sums below
+        X = np.nan_to_num(X - np.nanmean(X, axis=1, keepdims=True))
+        Y = np.nan_to_num(Y - np.nanmean(Y, axis=1, keepdims=True))
+        # each sum is over the vertices that a pair of maps has in common
+        size, sum_x, sum_y = use_x @ use_y.T, X @ use_y.T, use_x @ Y.T
+        cov = X @ Y.T - sum_x * sum_y / size
+        var_x = X**2 @ use_y.T - sum_x**2 / size
+        var_y = use_x @ (Y**2).T - sum_y**2 / size
+        return cov / np.sqrt(var_x * var_y)
+    
+    X = X - X.mean(axis=1, keepdims=True)
+    Y = Y - Y.mean(axis=1, keepdims=True)
+    
+    return (X @ Y.T) / np.outer(np.linalg.norm(X, axis=1), np.linalg.norm(Y, axis=1))
 
-    if X.ndim == 1:
-        X = X.reshape(1, -1)
-    if Y.ndim == 1:
-        Y = Y.reshape(1, -1)
+def spearmanr(X, Y):
+    """
+    Spearman rank correlation of every map in `X` with every map in `Y`.
 
-    n = X.shape[1]
-    if n != Y.shape[1]:
-        raise ValueError('X and Y must be same size along axis=1')
+    Parameters
+    ----------
+    X, Y : np.ndarray of shape (n_vertices,) or (n_maps, n_vertices)
+        Maps to correlate, one per row
 
-    if nan_policy not in ('propagate', 'raise', 'omit'):
-        raise ValueError(f'Value for nan_policy "{nan_policy}" not allowed')
+    Returns
+    -------
+    np.ndarray of shape (n_maps in `X`, n_maps in `Y`)
+        Correlation coefficients
 
-    X, Y = X.reshape(len(X), -1), Y.reshape(len(Y), -1)
-    if (X.shape[1] != Y.shape[1]):
-        X, Y = np.broadcast_arrays(X, Y)
-
-    mask = np.logical_or(np.isnan(X), np.isnan(Y))
-    if nan_policy == 'raise' and np.any(mask):
-        raise ValueError('Input cannot contain NaN when nan_policy is "omit"')
-    elif nan_policy == 'omit':
-        # avoid making copies of the data, if possible
-        X = np.ma.masked_array(X, mask, copy=False, fill_value=np.nan)
-        Y = np.ma.masked_array(Y, mask, copy=False, fill_value=np.nan)
-
-    mu_x = X.mean(axis=1)
-    mu_y = Y.mean(axis=1)
-
-    s_x = X.std(axis=1, ddof=n - 1)
-    s_y = Y.std(axis=1, ddof=n - 1)
-    cov = np.dot(X, Y.T) - n * np.dot(
-        mu_x[:, np.newaxis], mu_y[np.newaxis, :])
-    return cov / np.dot(s_x[:, np.newaxis], s_y[np.newaxis, :])
+    """
+    X, Y = _as_rows(X, Y)
+    
+    return pearsonr(sstats.rankdata(X, axis=1), sstats.rankdata(Y, axis=1))
 
 def pairwise_r(X, flatten=False, nan_policy='omit'):
     """
-    Compute pairwise Pearson correlations between rows of `X`.
+    Pearson correlation between all maps in `X`.
 
     Parameters
     ----------
-    X : (N,M) np.ndarray
-    flatten : bool, default False
-        If True, return flattened upper triangular elements of corr. matrix
+    X : np.ndarray of shape (n_maps, n_vertices) or (n,)
+        Maps to correlate, one per row. If `X` has one dimension, element
+        (i, j) of the output is instead the correlation of `X` with itself
+        shifted circularly by j - i.
+    flatten : bool, optional
+        Return the elements above the diagonal as a vector. Applies only to
+        2-D input. Default False
+    nan_policy : str, optional
+        See :func:`pearsonr`. Default 'omit'
 
     Returns
     -------
-    (N*(N-1)/2,) or (N,N) np.ndarray
-        Pearson correlation coefficients
+    np.ndarray of shape (n_maps, n_maps) or (n_maps * (n_maps - 1) / 2,)
+        Correlation coefficients
 
     """
     if X.ndim == 1:
         n = len(X)
-        correlation_matrix = np.zeros((n, n))
+        if n < 2:
+            return np.zeros((n, n))
+        index = np.arange(n)
+        shifted = X[(index - index[:, None]) % n]
+        by_shift = pearsonr(X, shifted, nan_policy=nan_policy)[0]
+        return by_shift[(index - index[:, None]) % n]
     
-        for i in range(n):
-            for j in range(n):
-                shift = j - i
-                # Shift to the right
-                shifted_x = np.roll(X, shift)
-                original_x = X
+    corr = pearsonr(X, X, nan_policy=nan_policy)
+    if flatten:
+        return corr[np.triu_indices(len(X), k=1)]
     
-                if len(original_x) > 1 and len(shifted_x) > 1:
-                    correlation = pearsonr(original_x, shifted_x)
-                    correlation_matrix[i, j] = correlation[0]
-    
-        return correlation_matrix
-    
-    rp = pearsonr(X, X, nan_policy='omit')
-    if not flatten:
-        return rp
-    triu_inds = np.triu_indices_from(rp, k=1)
-    return rp[triu_inds].flatten()
-
+    return corr
 
 def nonparp(stat, dist):
     """
-    Compute two-sided non-parametric p-value.
-
-    Compute the fraction of elements in `dist` which are more extreme than
-    `stat`.
+    Two-sided p-value of `stat`, as the proportion of the null distribution
+    `dist` that is further from zero.
 
     Parameters
     ----------
     stat : float
-        Test statistic
-    dist : (N,) np.ndarray
-        Null distribution for test statistic
+        Observed statistic
+    dist : np.ndarray of shape (n_surrogates,)
+        Statistic of each surrogate
 
     Returns
     -------
     float
-        Fraction of elements in `dist` which are more extreme than `stat`
+        P-value. This is zero if no surrogate exceeds `stat`
 
     """
-    n = float(len(dist))
-    return np.sum(np.abs(dist) > abs(stat)) / n
+    return np.mean(np.abs(dist) > np.abs(stat))

@@ -4,7 +4,8 @@ import numpy as np
 import types
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from eigenstrapping.datasets import get_surface_examples
+from eigenstrapping.datasets import get_surface_examples, load_memmap, txt2memmap
+from eigenstrapping.datasets.utils import _match_files
 
 
 def test_get_surface_examples_download(tmp_path, monkeypatch):
@@ -69,3 +70,22 @@ def test_get_surface_examples_download(tmp_path, monkeypatch):
     assert len(result) == 6
     for arr in result:
         assert isinstance(arr, np.ndarray)
+
+
+def test_txt2memmap_leaves_out_masked_vertices(tmp_path):
+    distances = np.random.default_rng(0).random((6, 6)).astype(np.float32)
+    np.savetxt(tmp_path / "distances.txt", distances)
+    mask = np.array([0, 1, 0, 0, 0, 0])
+
+    files = txt2memmap(tmp_path / "distances.txt", tmp_path, maskfile=mask)
+
+    kept = np.delete(np.delete(distances, 1, axis=0), 1, axis=1)
+    index = load_memmap(files["index"])
+    np.testing.assert_allclose(load_memmap(files["distmat"]), np.sort(kept, axis=1), rtol=1e-6)
+    np.testing.assert_array_equal(index, np.argsort(kept, axis=1))
+
+
+def test_match_files_accepts_all_sizes():
+    files = [{"den": "10k", "hemi": "lh"}, {"res": "2mm"}]
+    assert _match_files(files, den="all") == files
+    assert _match_files(files, den="10k") == files[:1]

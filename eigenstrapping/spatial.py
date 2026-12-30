@@ -430,27 +430,23 @@ def gaussian_random_field(x, y, z, noise=None, alpha=3.0, normalize=True,
 
 def make_tmpname(suffix, prefix=None):
     """
-    Stupid helper function because :man_shrugging:
+    Create an empty temporary file, which the caller has to delete.
 
     Parameters
     ----------
     suffix : str
-        Suffix of created filename
+        End of the file name, e.g. '.nii.gz'
+    prefix : str, optional
+        Start of the file name
 
     Returns
     -------
-    fn : str
-        Temporary filename; user is responsible for deletion
+    str
+        Path of the file
+
     """
-
-    # I don't want to deal with a bunch of nested tempfile.NameTemporaryFile
-    # in the create_surface_grf() function so this is the easiest way to do
-    # things that's safe from race conditions :man_shrugging:
-
-    fd, fn = tempfile.mkstemp(suffix=suffix, prefix=prefix)
-    os.close(fd)
-
-    return fn
+    with tempfile.NamedTemporaryFile(suffix=suffix, prefix=prefix, delete=False) as file:
+        return file.name
 
 def make_decimated_surfaces(initial_surface, per=0.1, medial=None, 
                             outdir="datasets/decimated", prefix='decsurf', n_jobs=1):

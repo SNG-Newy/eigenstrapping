@@ -157,6 +157,7 @@ Reference API
    eigenstrapping.rotations.direct_method
    eigenstrapping.rotations.indirect_method
    eigenstrapping.rotations.rotate_matrix
+   eigenstrapping.rotations.rotate_coefficients
    
 .. _ref_stats::
 
@@ -173,6 +174,7 @@ Reference API
    :toctree: generated/
 
    eigenstrapping.stats.compare_maps
+   eigenstrapping.stats.compare_maps_both
    
    eigenstrapping.stats.gpd_inference
    eigenstrapping.stats.msle

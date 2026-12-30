@@ -1,143 +1,108 @@
-from .utils import is_string_like
-import nibabel as nib
+"""
+Reading brain maps and surfaces from arrays and files
+"""
 from pathlib import Path
+
+import nibabel as nib
 import numpy as np
 
-"""
-Flexible data I/O - based on murraylab/brainsmash
-"""
+from .utils import is_string_like
 
 
 def dataio(x):
     """
-    Data I/O for core classes.
-
-    To facilitate flexible user inputs, this function loads data from:
-        - neuroimaging files
-        - txt files
-        - npy files (memory-mapped arrays)
-        - array_like data
+    Get a brain map as an array, from memory or from a file.
 
     Parameters
     ----------
-    x : filename or np.ndarray or np.memmap
+    x : np.ndarray or str
+        An array, which is returned as it is, or the name of a file. ``.npy``
+        files are memory-mapped, ``.txt`` files are read as text and all others
+        are passed to :func:`load`.
 
     Returns
     -------
-    np.ndarray or np.memmap
+    np.ndarray
+        The brain map
 
     Raises
     ------
-    FileExistsError : file does not exist
-    RuntimeError : file is empty
-    ValueError : file type cannot be determined or is not implemented
-    TypeError : input is not a filename or array_like object
+    TypeError
+        `x` is neither an array nor a string
+    FileExistsError
+        There is no file called `x`
+    RuntimeError
+        The file has no content
+    ValueError
+        The file has a format that cannot be read
 
     """
-    if is_string_like(x):
-        if not Path(x).exists():
-            raise FileExistsError("file does not exist: {}".format(x))
-        if Path(x).stat().st_size == 0:
-            raise RuntimeError("file is empty: {}".format(x))
-        if Path(x).suffix == ".npy":  # memmap
-            return np.load(x, mmap_mode='r')
-        if Path(x).suffix == ".txt":  # text file
-            return np.loadtxt(x).squeeze()
-        try:
-            return load(x)
-        except TypeError:
-            raise ValueError(
-                "expected npy or txt or nii or gii file, got {}".format(
-                    Path(x).suffix))
-    else:
-        if not isinstance(x, np.ndarray):
-            raise TypeError(
-                "expected filename or array_like obj, got {}".format(type(x)))
+    if isinstance(x, np.ndarray):
         return x
+    if not is_string_like(x):
+        raise TypeError(f'a brain map must be an array or a filename, not {type(x)}')
+
+    path = Path(x)
+    if not path.exists():
+        raise FileExistsError(f'no such file: {path}')
+    if not path.stat().st_size:
+        raise RuntimeError(f'nothing to read, file has zero size: {path}')
+
+    if path.suffix == '.npy':
+        return np.load(path, mmap_mode='r')
+    if path.suffix == '.txt':
+        return np.loadtxt(path).squeeze()
+    try:
+        return load(x)
+    except TypeError as error:
+        raise ValueError(f'cannot read a brain map from a "{path.suffix}" file') from error
 
 
 def load(filename):
     """
-    Load data contained in a CIFTI2-/GIFTI-format neuroimaging file.
+    Read a brain map from any image that nibabel can open.
 
     Parameters
     ----------
-    filename : filename
-        Path to neuroimaging file
+    filename : str
+        GIFTI file, of which the first data array is read, or an image on a
+        regular grid or in CIFTI-2 format, which is read whole.
 
     Returns
     -------
-    (N,) np.ndarray
-        Brain map data stored in `filename`
+    np.ndarray
+        The brain map, without dimensions of length one if not from GIFTI
 
     Raises
     ------
-    TypeError : `filename` has unknown filetype
+    TypeError
+        The image has no data that can be used
 
     """
-    try:
-        return _load_gifti(filename)
-    except AttributeError:
-        try:
-            return _load_cifti2(filename)
-        except AttributeError:
-            raise TypeError("This file cannot be loaded: {}".format(filename))
+    image = nib.load(filename)
+    if hasattr(image, 'darrays'):
+        return image.darrays[0].data
+    if hasattr(image, 'dataobj'):
+        return np.asanyarray(image.dataobj).squeeze()
+    raise TypeError(f'no data arrays in {filename}')
 
-
-def _load_gifti(filename):
-    """
-    Load data stored in a GIFTI (.gii) neuroimaging file.
-
-    Parameters
-    ----------
-    filename : filename
-        Path to GIFTI-format (.gii) neuroimaging file
-
-    Returns
-    -------
-    np.ndarray
-        Neuroimaging data in `filename`
-
-    """
-    return nib.load(filename).darrays[0].data
 
 def load_surface(filename):
     """
-    Load data stored in a GIFTI (.gii) neuroimaging file.
+    Read a surface mesh from a GIFTI file.
 
     Parameters
     ----------
-    filename : filename
-        Path to GIFTI-format (.gii) neuroimaging file
+    filename : str
+        Name of the surface file
 
     Returns
     -------
-    np.ndarray
-        Neuroimaging data in `filename`
+    vertices : np.ndarray of shape (n_vertices, 3)
+        Coordinates of the vertices
+    faces : np.ndarray of shape (n_faces, 3)
+        Vertices of each triangle
 
     """
-    return nib.load(filename).darrays[0].data, nib.load(filename).darrays[1].data
-
-
-def _load_cifti2(filename):
-    """
-    Load data stored in a CIFTI-2 format neuroimaging file (e.g., .dscalar.nii
-    and .dlabel.nii files).
-
-    Parameters
-    ----------
-    filename : filename
-        Path to CIFTI-2 format (.nii) file
-
-    Returns
-    -------
-    np.ndarray
-        Neuroimaging data in `filename`
-
-    Notes
-    -----
-    CIFTI-2 files follow the NIFTI-2 file format. CIFTI-2 files may contain
-    surface-based and/or volumetric data.
-
-    """
-    return np.asanyarray(nib.load(filename).dataobj).squeeze()
+    vertices, faces = nib.load(filename).darrays[:2]
+    return vertices.data, faces.data

@@ -1,0 +1,35 @@
+# Changelog
+
+## Unreleased
+
+### Changed
+
+- The licence is CC BY-NC 4.0 for the whole repository. Before, `LICENSE` had the text of GPLv3, `README.rst` named CC BY-NC-SA 4.0 and `pyproject.toml` named BSD. `NOTICE.md` lists the code that comes from other projects.
+- Surrogates are made by rotating the coefficients of the map instead of the modes. The same rotations give the same surrogate, and generating a surrogate is 9 to 31 times faster (9,354 vertices, 99 to 2,499 modes).
+- `geometry.find_wavelength` returns 2 × FWHM, the rule in the published supplement. It had returned 2π × FWHM since November 2024, which keeps fewer modes. This affects results that used `truncate_modes=True`, `truncate_emodes` or `find_wavelength`.
+- `seed` now also controls the rotations in `SurfaceEigenstrapping` and `VolumetricEigenstrapping`. Before, it did not, so surrogates from a given seed will differ from earlier versions.
+- `geometry.gen_eigensamples` respects `seed` and uses a separate random stream for each surrogate.
+
+### Added
+
+- `SurfaceEigenstrapping.homogeneity_test`: tests whether the variance and smoothness of a map differ between regions by more than the surrogates allow.
+- `stats.compare_maps_both`: the larger of the two p-values from randomising each map in turn. It is valid if either map is modelled correctly.
+- `rescale_exponent` in `SurfaceEigenstrapping`. The default of 1 is the published method.
+- `rotations.rotate_coefficients`: rotates coefficients within each eigengroup.
+- `lean-pkg`: proofs of the main theoretical results in Lean 4.
+
+### Fixed
+
+- `truncate_modes=True` in `SurfaceEigenstrapping` runs.
+- `find_wavelength` accepts `roi`, `column` and file paths that contain spaces.
+- `use_nn=True` and `eigen_perms` in `SurfaceEigenstrapping` run, and follow `seed`.
+- `truncate_emodes` uses `mask` and raises the intended error.
+- Eigengroups with one mode are multiplied by a random sign.
+- `stats.pearsonr` accepts inputs with different numbers of maps, and leaves out NaNs separately for each pair of maps. Before, one NaN made the correlations of that map NaN.
+- `datasets.txt2memmap` accepts `maskfile`.
+- `datasets.fetch_data` accepts 'all' for `den` and `res`, and the example loaders use `data_dir`.
+- `fit.surface_fit` accepts the name of a file as `surrs`.
+
+### Rewritten
+
+- `dataio`, `datasets` and `fit`, and the correlation functions in `stats`, have new code. Their names, arguments and results are the same, apart from the fixes above and the look of the plots from `fit`.

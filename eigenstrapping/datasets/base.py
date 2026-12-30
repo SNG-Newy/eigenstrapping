@@ -13,7 +13,7 @@ from neuromaps import datasets, images
 import nibabel as nib
 from .utils import (get_data_dir, _groupby_match,
                     get_dataset_info, _match_files)
-from eigenstrapping import dataio
+from ..dataio import dataio
 
 try:  # Nilearn <=0.10 exposed a private ``fetch_single_file`` helper in
     # ``nilearn.datasets._utils``. This was removed in newer versions in
@@ -36,9 +36,7 @@ def load_surface_examples(data_dir=None, with_surface=False):
     Parameters
     ----------
     data_dir : str, optional
-        Path to use as data directory. If not specified, will check for
-        environmental variable 'EIGEN_DATA'; if that is not set, will use
-        `~/eigenstrapping-data` instead. Default: None
+        Folder for downloaded files, see :func:`fetch_data`
     with_surface : str, optional
         Flag whether to return the surfaces or not. Default False.
 
@@ -65,13 +63,13 @@ def load_surface_examples(data_dir=None, with_surface=False):
             hemi = 'R'
 
         surfs[i] = fetch_data(name='surfaces', space=space, den=den,
-                              hemi=side)
+                              hemi=side, data_dir=data_dir)
         data[i] = nib.load(datasets.fetch_annotation(source='abagen', hemi=hemi, return_single=True)).agg_data()
         emodes_file = fetch_data(name='eigenmodes', space=space, den=den, hemi=side,
-                   format='emodes')
+                   format='emodes', data_dir=data_dir)
         emodes[i] = np.loadtxt(emodes_file)
         evals_file = fetch_data(name='eigenmodes', space=space, den=den, hemi=side,
-                   format='evals')
+                   format='evals', data_dir=data_dir)
         evals[i] = np.loadtxt(evals_file)
         masks[i] = nib.load(getattr(getattr(datasets.fetch_fsaverage(density='10k'), 'medial'), hemi)).agg_data() 
         data[i][~masks[i]] = np.nan
@@ -110,19 +108,17 @@ def load_genepc(join=False):
 
 def load_distmat(space='fsaverage', den='10k', data_dir=None, hemi='lh', sort=False):
     """
-    Downloads geodesic distance matrices. If the dense distance matrix is retrieved, 
-    there is an option to return the sorted distance matrix and index memmapped, ala
-    variogram calculation in ``brainsmash`` in `sort=True`. If `sort=False`,
-    the unsorted distance matrix (as per normal) is returned.
+    Downloads geodesic distance matrices. With `sort=True`, each row is sorted,
+    and the sorted matrix and its index are returned as memory-mapped arrays, as
+    needed to calculate variograms (see :func:`txt2memmap`). With `sort=False`,
+    the name of the downloaded file is returned.
 
     Parameters
     ----------
     space : str, optional
         Which space of the files to get. Default is 'fsaverage5'
     data_dir : str, optional
-        Path to use as data directory. If not specified, will check for
-        environmental variable 'E_DATA'; if that is not set, will use
-        `~/e-data` instead. Default: None
+        Folder for downloaded files, see :func:`fetch_data`
     hemi : str, optional
         Which hemisphere to load data for. Default 'lh'
     parcellated : bool, optional
@@ -154,7 +150,7 @@ def load_distmat(space='fsaverage', den='10k', data_dir=None, hemi='lh', sort=Fa
     #     return distmat
     
     distmat = fetch_data(name='distmat', space=space, den=den,
-                         hemi=hemi, format='dense')
+                         hemi=hemi, format='dense', data_dir=data_dir)
     
     if sort:
         outfiles = txt2memmap(distmat, get_data_dir(data_dir))
@@ -216,209 +212,154 @@ def load_native_tutorial(data_dir=None):
     
     return {'surface' : native_surface, 'thickness' : native_thickness, 'myelin': native_myelin}
 
+def _download(entry, target, verbose=1):
+    """ Download the file described by `entry` to the path `target` """
+    url = entry.get('redir') or entry['url']
+    target.parent.mkdir(parents=True, exist_ok=True)
+    
+    if 'drive.google.com' in url:
+        if gdown is None:
+            raise ImportError('Downloading from Google Drive requires `gdown`')
+        gdown.download(url, str(target), quiet=verbose == 0, fuzzy=True)
+    else:
+        downloaded = fetch_single_file(url, target.parent, verbose=verbose,
+                                       md5sum=entry['checksum'])
+        shutil.move(str(downloaded), target)
+
 def fetch_data(*, name=None, space=None, den=None, res=None, hemi=None,
                    tags=None, format=None, data_dir=None, verbose=1):
     """
-    Downloads files for brain surfaces and eigenmodes matching requested variables
+    Download the files of a dataset that have the requested properties. Files
+    that were downloaded before are not downloaded again.
 
     Parameters
     ----------
-    name, space, den, res, hemi, tags, format : str or list-of-str
-        Values on which to match surfaces. If not specified surfaces with
-        any value for the relevant key will be matched. Default: None
+    name : str
+        Dataset: 'surfaces', 'eigenmodes', 'distmat', 'brainmaps', 'masks' or
+        'mediallabel'
+    space, den, res, hemi, tags, format : str or list of str, optional
+        Accepted values of each property, or 'all'. Properties that are not
+        given are not used to choose files, but at least one is needed.
     data_dir : str, optional
-        Path to use as data directory. If not specified, will
-        use `~/e-data` instead. Default: None
+        Folder for downloaded files. Default is the one named by the environment
+        variable EIGEN_DATA or, without that, ``~/eigenstrapping-data``
     verbose : int, optional
-        Modifies verbosity of download, where higher numbers mean more updates.
-        Default: 1
+        How much to print, from 0 for nothing. Default 1
 
     Returns
     -------
-    data : dict
-        Dictionary of downloaded annotations where dictionary keys are tuples
-        (space, den/res) and values are lists of corresponding
-        filenames
+    str or list of str or dict
+        Name of the file, if only one was found. Otherwise the names of all
+        files, in a dictionary with keys (space, den or res) if these differ.
+
     """
+    wanted = dict(space=space, den=den, res=res, hemi=hemi, tags=tags, format=format)
+    if all(value is None for value in wanted.values()):
+        raise ValueError(f'choose files with at least one of {", ".join(wanted)}, '
+                         'which can be "all"')
 
-    # check input parameters to ensure we're fetching _something_
-    supplied = False
-    for val in (space, den, res, hemi, tags, format):
-        if val is not None:
-            supplied = True
-            break
-    if not supplied:
-        raise ValueError('Must provide at least one parameters on which to '
-                         'match files. If you want to fetch all '
-                         'annotations set any of the parameters to "all".')
-
-    # get info on datasets we need to fetch
-    data_dir = get_data_dir(data_dir=data_dir)
-    info = _match_files(get_dataset_info(name),
-                        space=space, den=den, res=res,
-                        hemi=hemi, tags=tags, format=format)
+    folder = Path(get_data_dir(data_dir))
+    entries = _match_files(get_dataset_info(name), **wanted)
     if verbose > 1:
-        print(f'Identified {len(info)} datsets matching specified parameters')
+        print(f'{len(entries)} files found')
 
-    # TODO: current work-around to handle that _fetch_files() does not support
-    # session instances. hopefully a future version will and we can just use
-    # that function to handle this instead of calling _fetch_file() directly
-    data = []
-    for dset in info:
-        fn = Path(data_dir) / dset['rel_path'] / dset['fname']
-        if not fn.exists():
-            fn.parent.mkdir(parents=True, exist_ok=True)
-            url = dset.get('redir') or dset['url']
-            if isinstance(url, str) and 'drive.google.com' in url:
-                if gdown is None:
-                    raise ImportError('Downloading from Google Drive requires `gdown`')
-                gdown.download(url, str(fn), quiet=verbose == 0, fuzzy=True)
-            else:
-                dl_file = fetch_single_file(url, fn.parent, verbose=verbose,
-                                           md5sum=dset['checksum'])
-                shutil.move(str(dl_file), fn)
-        data.append(str(fn))
+    files = []
+    for entry in entries:
+        target = folder / entry['rel_path'] / entry['fname']
+        if not target.exists():
+            _download(entry, target, verbose=verbose)
+        files.append(str(target))
     
-    if len(data) == 1:
-        return data[0]
-    
-    return _groupby_match(data)
+    return files[0] if len(files) == 1 else _groupby_match(files)
 
 def txt2memmap(dist_file, output_dir, prefix=None, suffix=None, maskfile=None, delimiter=' '):
     """
-    Export distance matrix to memory-mapped array.
+    Convert a distance matrix in a text file to the two memory-mapped arrays
+    needed for variograms: the distances from each vertex in increasing order,
+    and the vertices that they belong to.
 
     Parameters
     ----------
-    dist_file : filename
-        Path to `delimiter`-separated distance matrix file
-    output_dir : filename
-        Path to directory in which output files will be written
-    prefix : str
-        Prefix to add to start of filenames {'distmat.npy', 'index.npy'}, default None
-    suffix : str
-        Suffix to add to end of filenames {'distmat.npy', 'index.npy'}, default None 
-    maskfile : filename or np.ndarray or None, default None
-        Path to a neuroimaging/txt file containing a mask, or a mask
-        represented as a numpy array. Mask scalars are cast to boolean, and
-        all elements not equal to zero will be masked.
-    delimiter : str
-        Delimiting character in `dist_file`
+    dist_file : str
+        Text file with one row of the square matrix on each line
+    output_dir : str
+        Existing folder for the output, which is written to the files
+        ``{prefix}distmat{suffix}.npy`` and ``{prefix}index{suffix}.npy``
+    prefix, suffix : str, optional
+        Text to add to the names of the output files
+    maskfile : np.ndarray or str, optional
+        Array or file that is not zero at the vertices to leave out. This is
+        also written to ``mask.txt`` in `output_dir`.
+    delimiter : str, optional
+        Character between the numbers in `dist_file`. Default is a space
 
     Returns
     -------
     dict
-        Keys are 'D' and 'index'; values are absolute paths to the
-        corresponding binary files on disk.
-
-    Notes
-    -----
-    Each row of the distance matrix is sorted before writing to file. Thus, a
-    second mem-mapped array is necessary, the i-th row of which contains
-    argsort(d[i]).
-    If `maskfile` is not None, a binary mask.txt file will also be written to
-    the output directory.
+        Names of the output files, with keys 'distmat' and 'index'
 
     Raises
     ------
-    IOError : `output_dir` doesn't exist
-    ValueError : Mask image and distance matrix have inconsistent sizes
+    IOError
+        `output_dir` does not exist
+    ValueError
+        `maskfile` does not have one value for each row of the matrix
+    RuntimeError
+        The matrix is not square
 
     """
+    folder = Path(output_dir)
+    if not folder.is_dir():
+        raise IOError(f'no such folder: {folder}')
 
-    nlines = _count_lines(dist_file)
-    if not op.exists(output_dir):
-        raise IOError("Output directory does not exist: {}".format(output_dir))
-
-    # Load mask if one was provided
+    n = _count_lines(dist_file)
+    keep = np.ones(n, dtype=bool)
     if maskfile is not None:
-        mask = dataio(maskfile).astype(bool)
-        if mask.size != nlines:
-            e = "Incompatible input sizes\n"
-            e += "{} rows in {}\n".format(nlines, dist_file)
-            e += "{} elements in {}".format(mask.size, maskfile)
-            raise ValueError(e)
-        mask_fileout = op.join(output_dir, "mask.txt")
-        np.savetxt(  # Write to text file
-            fname=mask_fileout, X=mask.astype(int), fmt="%i", delimiter=',')
-        nv = int((~mask).sum())  # number of non-masked elements
-        idx = np.arange(nlines)[~mask]  # indices of non-masked elements
-    else:
-        nv = nlines
-        idx = np.arange(nlines)
+        keep = ~np.ravel(dataio(maskfile)).astype(bool)
+        if len(keep) != n:
+            raise ValueError(f'the mask has {len(keep)} values, but {dist_file} has {n} rows')
+        np.savetxt(folder / 'mask.txt', ~keep, fmt='%d')
 
-    # Build memory-mapped arrays
-    with open(dist_file, 'r') as fp:
-        if prefix is None:
-            prefix = ''
-        if suffix is None:
-            suffix = ''
-        npydfile = op.join(output_dir, f"{prefix}distmat{suffix}.npy")
-        npyifile = op.join(output_dir, f"{prefix}index{suffix}.npy")
-        fpd = np.lib.format.open_memmap(
-            npydfile, mode='w+', dtype=np.float32, shape=(nv, nv))
-        fpi = np.lib.format.open_memmap(
-            npyifile, mode='w+', dtype=np.int32, shape=(nv, nv))
+    names = {kind: str(folder / f'{prefix or ""}{kind}{suffix or ""}.npy')
+             for kind in ('distmat', 'index')}
+    size = np.count_nonzero(keep)
+    distmat, index = (
+        np.lib.format.open_memmap(names[kind], mode='w+', dtype=dtype, shape=(size, size))
+        for kind, dtype in (('distmat', np.float32), ('index', np.int32)))
 
-        ifp = 0  # Build memory-mapped arrays one row of distances at a time
-        for il, l in enumerate(fp):  # Loop over lines of file
-            if il not in idx:  # Keep only CIFTI vertices
-                continue
-            else:
-                line = l.rstrip()
-                if line:
-                    data = np.array(line.split(delimiter), dtype=np.float32)
-                    if data.size != nlines:
-                        raise RuntimeError(
-                            "Distance matrix is not square: {}".format(
-                                dist_file))
-                    d = data[idx]
-                    sort_idx = np.argsort(d)
-                    fpd[ifp, :] = d[sort_idx]  # sorted row of distances
-                    fpi[ifp, :] = sort_idx  # sort indexes
-                    ifp += 1
-        del fpd  # Flush memory changes to disk
-        del fpi
+    # one row at a time, since the matrix may not fit in memory
+    with open(dist_file) as lines:
+        rows = (line for line, kept in zip(lines, keep) if kept)
+        for i, line in enumerate(rows):
+            distances = np.array(line.strip().split(delimiter), dtype=np.float32)
+            if len(distances) != n:
+                raise RuntimeError(f'the matrix in {dist_file} is not square')
+            distances = distances[keep]
+            index[i] = distances.argsort()
+            distmat[i] = distances[index[i]]
+    distmat.flush()
+    index.flush()
 
-    return {'distmat': npydfile, 'index': npyifile}  # Return filenames
-
+    return names
 
 def load_memmap(filename):
     """
-    Load a memory-mapped array.
+    Open an array in a ``.npy`` file without reading it into memory.
 
     Parameters
     ----------
     filename : str
-        path to memory-mapped array saved as npy file
+        Name of the file, e.g. from :func:`txt2memmap`
 
     Returns
     -------
     np.memmap
+        The array, which is read-only
 
     """
     return np.load(filename, mmap_mode='r')
 
 def _count_lines(filename):
-    """
-    Count number of lines in a file.
-
-    Parameters
-    ----------
-    filename : filename
-
-    Returns
-    -------
-    int
-        number of lines in file
-
-    """
-    with open(filename, 'rb') as f:
-        lines = 0
-        buf_size = 1024 * 1024
-        read_f = f.raw.read
-        buf = read_f(buf_size)
-        while buf:
-            lines += buf.count(b'\n')
-            buf = read_f(buf_size)
-        return lines
+    """ Number of lines in a file that have any content """
+    with open(filename, 'rb') as lines:
+        return sum(1 for line in lines if line.strip())
