@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Getting Started &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -126,7 +126,7 @@ IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION
 <span class="c1"># * A set of eigenmodes and corresponding eigenvalues</span>
 
 <span class="c1"># For the first run, we will load all of these files from the example dataset,</span>
-<span class="c1"># but let&#39;s assume that these files have already been generated.</span>
+<span class="c1"># but let's assume that these files have already been generated.</span>
 
 <span class="c1"># ``eigenstrapping`` can handle a variety of inputs:</span>
 
@@ -139,7 +139,7 @@ IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION
 <span class="c1"># =========</span>
 
 <span class="c1"># The package comes with example surfaces (and their eigenmodes) and cortical gradient data</span>
-<span class="c1"># from Margulies&#39; 2015 paper (see :ref:`References &lt;references&gt;`). Let&#39;s start by importing the data (this may take</span>
+<span class="c1"># from Margulies' 2015 paper (see :ref:`References &lt;references&gt;`). Let's start by importing the data (this may take</span>
 <span class="c1"># a few moments):</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_surface_examples</span>
@@ -153,13 +153,13 @@ IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION
 
 <span class="nb">print</span><span class="p">(</span><span class="n">evals_lh</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 
-<span class="c1">#Now let&#39;s plot the data on the surface.</span>
+<span class="c1">#Now let's plot the data on the surface.</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">csplot</span>
 
-<span class="n">csplot</span><span class="p">(</span><span class="n">data_lh</span><span class="p">,</span> <span class="s1">&#39;fsaverage&#39;</span><span class="p">)</span>
+<span class="n">csplot</span><span class="p">(</span><span class="n">data_lh</span><span class="p">,</span> <span class="s1">'fsaverage'</span><span class="p">)</span>
 
-<span class="c1">#Now let&#39;s make a surrogate brain map and plot it on the surface.</span>
+<span class="c1">#Now let's make a surrogate brain map and plot it on the surface.</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurfaceEigenstrapping</span>
 
@@ -172,7 +172,7 @@ IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION
                     <span class="p">)</span>
 <span class="n">surr</span> <span class="o">=</span> <span class="n">eigen</span><span class="o">.</span><span class="n">generate</span><span class="p">()</span>
 
-<span class="n">csplot</span><span class="p">(</span><span class="n">surr</span><span class="p">,</span> <span class="s1">&#39;fsaverage&#39;</span><span class="p">)</span>
+<span class="n">csplot</span><span class="p">(</span><span class="n">surr</span><span class="p">,</span> <span class="s1">'fsaverage'</span><span class="p">)</span>
 </pre></div>
 </div>
 <p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 13.102 seconds)</p>

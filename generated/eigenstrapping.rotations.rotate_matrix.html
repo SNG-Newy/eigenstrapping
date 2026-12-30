@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.rotations.rotate_matrix &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -24,7 +24,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="eigenstrapping.stats.compare_maps" href="eigenstrapping.stats.compare_maps.html" />
+    <link rel="next" title="eigenstrapping.rotations.rotate_coefficients" href="eigenstrapping.rotations.rotate_coefficients.html" />
     <link rel="prev" title="eigenstrapping.rotations.indirect_method" href="eigenstrapping.rotations.indirect_method.html" /> 
 </head>
 
@@ -65,6 +65,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#eigenstrapping.rotations.rotate_matrix"><code class="docutils literal notranslate"><span class="pre">rotate_matrix()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="eigenstrapping.rotations.rotate_coefficients.html">eigenstrapping.rotations.rotate_coefficients</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.stats"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.stats</span></code> - Statistical functions</a></li>
@@ -108,10 +109,11 @@ as outlined in [1].</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>M</strong> (<em>2D np.ndarray</em>) – Input matrix</p></li>
-<li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Which method to use. Refers to the nomenclature in [1], where
+<li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Which method to use. Refers to the nomenclature in [1], where
 ‘indirect’ refers to the Householder QR decomposition method [2],
 while ‘direct’ refers to the method of selecting random points
 on the unit n-sphere directly as in [3]. The default is ‘indirect’.</p></li>
+<li><p><strong>seed</strong> (<em>None</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> or </em><em>np.random.RandomState</em><em>, </em><em>optional</em>) – Seed for random number generation. Default None</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -140,7 +142,7 @@ Mass, 3 edition edition, November 1997.</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="eigenstrapping.rotations.indirect_method.html" class="btn btn-neutral float-left" title="eigenstrapping.rotations.indirect_method" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="eigenstrapping.stats.compare_maps.html" class="btn btn-neutral float-right" title="eigenstrapping.stats.compare_maps" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="eigenstrapping.rotations.rotate_coefficients.html" class="btn btn-neutral float-right" title="eigenstrapping.rotations.rotate_coefficients" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

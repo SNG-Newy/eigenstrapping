@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tutorial 3: Generating surrogate maps on your own surfaces &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -112,17 +112,17 @@ use <code class="docutils literal notranslate"><span class="pre">scipy.sparse.li
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurfaceEigenstrapping</span><span class="p">,</span> <span class="n">datasets</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">native</span> <span class="o">=</span> <span class="n">datasets</span><span class="o">.</span><span class="n">load_native_tutorial</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">native</span>
-<span class="go">{&#39;surface&#39;: &#39;/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.midthickness_MSMAll.164k_fs_LR.surf.gii&#39;,</span>
-<span class="go">&#39;thickness&#39;: &#39;/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.MyelinMap_BC.164k_fs_LR.func.gii&#39;,</span>
-<span class="go">&#39;myelin&#39;: &#39;/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.corrThickness.164k_fs_LR.shape.gii&#39;}</span>
+<span class="go">{'surface': '/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.midthickness_MSMAll.164k_fs_LR.surf.gii',</span>
+<span class="go">'thickness': '/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.MyelinMap_BC.164k_fs_LR.func.gii',</span>
+<span class="go">'myelin': '/Users/nik/miniconda3/envs/eigen/lib/python3.9/site-packages/eigenstrapping/datasets/HCP/102816.L.corrThickness.164k_fs_LR.shape.gii'}</span>
 </pre></div>
 </div>
 <p>We expect there to be a non-zero correlation between the myelin map and the cortical thickness, but let’s
 test the significance of this result by generating eigenmodes on the surface they are projected to
 and randomly resampling them to get surrogate maps with matched spatial autocorrelation.</p>
-<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">surface</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">&#39;surface&#39;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">myelin</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">&#39;myelin&#39;</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">thickness</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">&#39;thickness&#39;</span><span class="p">]</span>
+<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">surface</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">'surface'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">myelin</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">'myelin'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">thickness</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s1">'thickness'</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span>
 <span class="go">                surface=surface,</span>
 <span class="go">                data=myelin,</span>

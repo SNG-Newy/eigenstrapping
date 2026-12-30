@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tutorial 2: Generating surrogate subcortical maps &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -97,7 +97,7 @@ space. If you have these two things:</p>
 <p>then generating subcortical nulls is simple.</p>
 <p>You would call the function in a similar manner as the cortical fit:</p>
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span><span class="p">,</span> <span class="n">datasets</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_data</span><span class="p">,</span> <span class="n">hipp_mask</span> <span class="o">=</span> <span class="n">datasets</span><span class="o">.</span><span class="n">load_subcort</span><span class="p">(</span><span class="n">structure</span><span class="o">=</span><span class="s1">&#39;hippo&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_data</span><span class="p">,</span> <span class="n">hipp_mask</span> <span class="o">=</span> <span class="n">datasets</span><span class="o">.</span><span class="n">load_subcort</span><span class="p">(</span><span class="n">structure</span><span class="o">=</span><span class="s1">'hippo'</span><span class="p">)</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_surrs</span> <span class="o">=</span> <span class="n">fit</span><span class="o">.</span><span class="n">volumetric_fit</span><span class="p">(</span>
 <span class="go">                    x=hipp_data,</span>

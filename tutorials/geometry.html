@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meshes and mesh operations &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -106,24 +106,24 @@ same folder that the original volume/mesh is in.</p>
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_data</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_lh</span> <span class="o">=</span> <span class="n">fetch_data</span><span class="p">(</span>
-<span class="go">                name=&#39;brainmaps&#39;,</span>
-<span class="go">                hemi=&#39;lh&#39;,</span>
-<span class="go">                format=&#39;hippocampus&#39;</span>
+<span class="go">                name='brainmaps',</span>
+<span class="go">                hemi='lh',</span>
+<span class="go">                format='hippocampus'</span>
 <span class="go">                )</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_lh</span>
-<span class="go">&#39;/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.nii.gz&#39;</span>
+<span class="go">'/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.nii.gz'</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">remesh</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_tria_lh</span> <span class="o">=</span> <span class="n">remesh</span><span class="p">(</span><span class="n">hipp_lh</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_tria_lh</span>
-<span class="go">&#39;/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.tria.vtk&#39;</span>
+<span class="go">'/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.tria.vtk'</span>
 </pre></div>
 </div>
 <p>You can also remesh from a triangular mesh to a tetrahedral one:</p>
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_tetra_lh</span> <span class="o">=</span> <span class="n">remesh</span><span class="p">(</span><span class="n">hipp_tria_lh</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hipp_tetra_lh</span>
-<span class="go">&#39;/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.tria.tetra.vtk&#39;</span>
+<span class="go">'/mnt/eigenstrapping_data/brainmaps/space-MNI152_res-2mm_hemi-lh_hippocampus.tria.tetra.vtk'</span>
 </pre></div>
 </div>
 </section>
@@ -143,7 +143,7 @@ libraries as Cholesky decomposition is much faster than LU.</p>
 <p>Let’s take our remeshed tetrahedral hippocampus and use <a class="reference internal" href="../generated/eigenstrapping.geometry.calc_eig.html#eigenstrapping.geometry.calc_eig" title="eigenstrapping.geometry.calc_eig"><code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.geometry.calc_eig()</span></code></a>:</p>
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">geometry</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tetra</span> <span class="o">=</span> <span class="n">geometry</span><span class="o">.</span><span class="n">load_mesh</span><span class="p">(</span><span class="n">hipp_tetra_lh</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="c1"># in this case, we&#39;ll use eigenstrapping.geometry.calc_eig without sksparse</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># in this case, we'll use eigenstrapping.geometry.calc_eig without sksparse</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">emodes</span><span class="p">,</span> <span class="n">evals</span> <span class="o">=</span> <span class="n">geometry</span><span class="o">.</span><span class="n">calc_eig</span><span class="p">(</span><span class="n">tetra</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
 <span class="go">TetMesh with regular Laplace</span>
 <span class="go">Solver: spsolve (LU decomposition) ...</span>
@@ -198,9 +198,9 @@ function, which takes an input mesh:</p>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">surf_lh</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span> <span class="o">=</span> <span class="n">datasets</span><span class="o">.</span><span class="n">load_surface_examples</span><span class="p">(</span><span class="n">with_surface</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">surf_lh</span>
-<span class="go">&#39;/mnt/eigenstrapping-data/surfaces/space-fsaverage_den-10k_hemi-lh_pial.surf.gii&#39;</span>
+<span class="go">'/mnt/eigenstrapping-data/surfaces/space-fsaverage_den-10k_hemi-lh_pial.surf.gii'</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="c1"># for our purposes, we won&#39;t use sksparse libraries, but to do so, we</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># for our purposes, we won't use sksparse libraries, but to do so, we</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="c1"># pass `use_cholmod=True` to the function</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">distmat_lh</span> <span class="o">=</span> <span class="n">geometry</span><span class="o">.</span><span class="n">geodesic_distmat</span><span class="p">(</span><span class="n">surf_lh</span><span class="p">,</span> <span class="n">use_cholmod</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="go"># eventually ...</span>

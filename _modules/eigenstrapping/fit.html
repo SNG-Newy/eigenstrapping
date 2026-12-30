@@ -7,12 +7,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.fit &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
@@ -76,345 +76,185 @@
            <div itemprop="articleBody">
              
   <h1>Source code for eigenstrapping.fit</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">Eigenmode resampling on the cortex. Use fit.surface_fit() to determine how many</span>
-<span class="sd">modes to use to capture the empirical variogram.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
+<span class="sd">Checking surrogate maps against the original map. Use :func:`surface_fit` or</span>
+<span class="sd">:func:`volumetric_fit` to find how many modes are needed to capture its variogram.</span>
+<span class="sd">"""</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">SurfaceEigenstrapping</span><span class="p">,</span> <span class="n">VolumetricEigenstrapping</span><span class="p">,</span> <span class="n">compute_psd</span><span class="p">,</span> <span class="n">utils</span><span class="p">,</span>
-    <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">brainspace.null_models.variogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">SampledSurrogateMaps</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">netneurotools.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">efficient_pearsonr</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">brainspace.null_models.variogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">SampledSurrogateMaps</span>
 
-<span class="n">eigen_args</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;surface&#39;</span><span class="p">,</span> <span class="s1">&#39;evals&#39;</span><span class="p">,</span> <span class="s1">&#39;emodes&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;num_modes&#39;</span><span class="p">,</span> <span class="s1">&#39;save_surface&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="s1">&#39;decomp_method&#39;</span><span class="p">,</span> <span class="s1">&#39;medial&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;randomize&#39;</span><span class="p">,</span> <span class="s1">&#39;find_optimal&#39;</span><span class="p">,</span> <span class="s1">&#39;resample&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;step&#39;</span><span class="p">,</span> <span class="s1">&#39;n_jobs&#39;</span><span class="p">,</span> <span class="s1">&#39;use_cholmod&#39;</span><span class="p">,</span> <span class="s1">&#39;permute&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;distribution&#39;</span><span class="p">,</span> <span class="s1">&#39;shuffle&#39;</span><span class="p">,</span> <span class="s1">&#39;gen_rotations&#39;</span><span class="p">,</span>
-               <span class="s1">&#39;add_res&#39;</span><span class="p">]</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurfaceEigenstrapping</span><span class="p">,</span> <span class="n">VolumetricEigenstrapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dataio</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataio</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">pearsonr</span>
 
-<span class="n">var_args</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;ns&#39;</span><span class="p">,</span> <span class="s1">&#39;pv&#39;</span><span class="p">,</span> <span class="s1">&#39;nh&#39;</span><span class="p">,</span> <span class="s1">&#39;knn&#39;</span><span class="p">,</span> <span class="s1">&#39;pv&#39;</span><span class="p">,</span> <span class="s1">&#39;nh&#39;</span><span class="p">,</span> <span class="s1">&#39;knn&#39;</span><span class="p">]</span>
+<span class="n">eigen_args</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'surface'</span><span class="p">,</span> <span class="s1">'evals'</span><span class="p">,</span> <span class="s1">'emodes'</span><span class="p">,</span>
+               <span class="s1">'num_modes'</span><span class="p">,</span> <span class="s1">'save_surface'</span><span class="p">,</span>
+               <span class="s1">'seed'</span><span class="p">,</span> <span class="s1">'decomp_method'</span><span class="p">,</span> <span class="s1">'medial'</span><span class="p">,</span>
+               <span class="s1">'randomize'</span><span class="p">,</span> <span class="s1">'find_optimal'</span><span class="p">,</span> <span class="s1">'resample'</span><span class="p">,</span>
+               <span class="s1">'step'</span><span class="p">,</span> <span class="s1">'n_jobs'</span><span class="p">,</span> <span class="s1">'use_cholmod'</span><span class="p">,</span> <span class="s1">'permute'</span><span class="p">,</span>
+               <span class="s1">'distribution'</span><span class="p">,</span> <span class="s1">'shuffle'</span><span class="p">,</span> <span class="s1">'gen_rotations'</span><span class="p">,</span>
+               <span class="s1">'add_res'</span><span class="p">]</span>
+
+<span class="n">var_args</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'ns'</span><span class="p">,</span> <span class="s1">'pv'</span><span class="p">,</span> <span class="s1">'nh'</span><span class="p">,</span> <span class="s1">'knn'</span><span class="p">]</span>
+
+<span class="c1"># variograms are slow to compute, and the average over this many is stable</span>
+<span class="n">MAX_VARIOGRAMS</span> <span class="o">=</span> <span class="mi">50</span>
+
+<span class="n">SURROGATE_COLOR</span> <span class="o">=</span> <span class="s1">'#377eb8'</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_split_params</span><span class="p">(</span><span class="n">params</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Separate the arguments for making surrogates from those for variograms """</span>
+    <span class="k">return</span> <span class="p">[{</span><span class="n">name</span><span class="p">:</span> <span class="n">params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">params</span><span class="p">}</span>
+            <span class="k">for</span> <span class="n">names</span> <span class="ow">in</span> <span class="p">(</span><span class="n">eigen_args</span><span class="p">,</span> <span class="n">var_args</span><span class="p">)]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_variograms</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Variograms of a map and its surrogates. Each surrogate is paired with the map</span>
+<span class="sd">    at the same random sample of vertices.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    distance : np.ndarray of shape (nh,)</span>
+<span class="sd">        Distances at which the variograms are evaluated</span>
+<span class="sd">    empirical, surrogate : np.ndarray of shape (n_variograms, nh)</span>
+<span class="sd">        Variograms of the map and of the surrogates</span>
+
+<span class="sd">    """</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">SampledSurrogateMaps</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+    <span class="n">curves</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">surr</span> <span class="ow">in</span> <span class="n">surrs</span><span class="p">[:</span><span class="n">MAX_VARIOGRAMS</span><span class="p">]:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="n">distance</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">_dist</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span>
+        <span class="n">near</span> <span class="o">=</span> <span class="n">distance</span> <span class="o">&lt;</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">distance</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">pv</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">brain_map</span> <span class="ow">in</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surr</span><span class="p">):</span>
+            <span class="n">v</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">compute_variogram</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">_check_map</span><span class="p">(</span><span class="n">brain_map</span><span class="p">),</span> <span class="n">rows</span><span class="p">)</span>
+            <span class="n">curves</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">smooth_variogram</span><span class="p">(</span><span class="n">distance</span><span class="p">[</span><span class="n">near</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="n">near</span><span class="p">]))</span>
+    
+    <span class="k">return</span> <span class="n">model</span><span class="o">.</span><span class="n">h</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">curves</span><span class="p">[::</span><span class="mi">2</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">curves</span><span class="p">[</span><span class="mi">1</span><span class="p">::</span><span class="mi">2</span><span class="p">])</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_plot_fit</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Plot variograms, correlations with `x` and residuals of the surrogates """</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">ncols</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">tight_layout</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    
+    <span class="n">distance</span><span class="p">,</span> <span class="n">empirical</span><span class="p">,</span> <span class="n">surrogate</span> <span class="o">=</span> <span class="n">_variograms</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">)</span>
+    <span class="n">mean</span><span class="p">,</span> <span class="n">sd</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">left</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">distance</span><span class="p">,</span> <span class="n">mean</span> <span class="o">-</span> <span class="n">sd</span><span class="p">,</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">sd</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">SURROGATE_COLOR</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">left</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">distance</span><span class="p">,</span> <span class="n">mean</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">SURROGATE_COLOR</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Surrogates (mean, SD)'</span><span class="p">)</span>
+    <span class="n">left</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">distance</span><span class="p">,</span> <span class="n">empirical</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="s1">'ko'</span><span class="p">,</span> <span class="n">mfc</span><span class="o">=</span><span class="s1">'none'</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Original map'</span><span class="p">)</span>
+    <span class="n">left</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s1">'Variogram'</span><span class="p">,</span> <span class="n">xlabel</span><span class="o">=</span><span class="s1">'Distance'</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s1">'Semivariance'</span><span class="p">)</span>
+    <span class="n">left</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    
+    <span class="n">correlations</span> <span class="o">=</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">middle</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">correlations</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">surrs</span><span class="p">)</span> <span class="o">//</span> <span class="mi">10</span><span class="p">)),</span>
+                <span class="n">color</span><span class="o">=</span><span class="n">SURROGATE_COLOR</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+    <span class="n">middle</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">correlations</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'r'</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Mean'</span><span class="p">)</span>
+    <span class="n">middle</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s1">'Correlation with original map'</span><span class="p">,</span> <span class="n">xlabel</span><span class="o">=</span><span class="s1">'Correlation'</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s1">'Surrogates'</span><span class="p">)</span>
+    <span class="n">middle</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    
+    <span class="k">for</span> <span class="n">surr</span> <span class="ow">in</span> <span class="n">surrs</span><span class="p">:</span>
+        <span class="n">right</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">surr</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">histtype</span><span class="o">=</span><span class="s1">'stepfilled'</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+    <span class="n">right</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s1">'Residuals'</span><span class="p">,</span> <span class="n">xlabel</span><span class="o">=</span><span class="s1">'Original map - surrogate'</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s1">'Vertices'</span><span class="p">)</span>
+    
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">right</span><span class="p">):</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[[</span><span class="s1">'top'</span><span class="p">,</span> <span class="s1">'right'</span><span class="p">]]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+    
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 
 <div class="viewcode-block" id="surface_fit">
 <a class="viewcode-back" href="../../generated/eigenstrapping.fit.surface_fit.html#eigenstrapping.fit.surface_fit">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">surface_fit</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">D</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nsurrs</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">return_data</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
                 <span class="n">extra_diags</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">surrs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Evaluate variogram fits for :class: `eigenstrapping.SurfaceEigenstrapping` </span>
-<span class="sd">    to determine how many modes to decompose surface map with. Returns two plots:</span>
-<span class="sd">        left - variogram fit</span>
-<span class="sd">        middle - surrogate pairwise correlation with original map `x`</span>
-<span class="sd">        right - histogram of surrogate residuals with original map `x`</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Generate surrogates of a surface map with :class:`eigenstrapping.SurfaceEigenstrapping`</span>
+<span class="sd">    and plot how well they match it. This shows whether `num_modes` is large</span>
+<span class="sd">    enough. From left to right, the panels show:</span>
+<span class="sd">        1. the variograms of the map and the surrogates</span>
+<span class="sd">        2. the correlations of the surrogates with the map</span>
+<span class="sd">        3. the differences between the map and each surrogate</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    x : (N,) np.ndarray</span>
-<span class="sd">        Target brain map</span>
-<span class="sd">    D : (N,N) np.ndarray or np.memmap</span>
-<span class="sd">        Pairwise distance matrix between elements of `x`</span>
-<span class="sd">    index : (N,N) np.ndarray or np.memmap</span>
-<span class="sd">        See :method:`variogram.variogram`</span>
-<span class="sd">    nsurr : int, default 20</span>
-<span class="sd">        Number of simulated surrogate maps from which to compute variograms</span>
-<span class="sd">    return_data : bool, default False</span>
-<span class="sd">        if True, return the surrogates</span>
-<span class="sd">    extra_diags : bool, default False</span>
-<span class="sd">        if True, return extra diagnostics</span>
-<span class="sd">            1. modal power spectra of original and surrogates</span>
-<span class="sd">            2. Local Moran&#39;s I of original and surrogates</span>
-<span class="sd">    surrs : (m,N) np.ndarray or np.memmap or path to file</span>
-<span class="sd">        If not `None`, skips null generation and calculates the variogram for the</span>
-<span class="sd">        given set of surrogates in `surrs`. Expects these to be of shape (m,N) in</span>
-<span class="sd">        array-like or `str` of path to file (in .txt or .npy format) containing </span>
-<span class="sd">        this array.</span>
-<span class="sd">    params :</span>
-<span class="sd">        Keyword arguments for :class: `eigenstrapping.SurfaceEigenstrapping` or</span>
-<span class="sd">        :method: `variogram.variogram`. If eigenmodes and eigenvalues have been</span>
-<span class="sd">        precomputed for the surface that `x` exists on, then pass them as `evals`</span>
-<span class="sd">        and `emodes`. If they&#39;re not given, then a `surface` must be given.</span>
-<span class="sd">        See :class: `eigenstrapping.Eigenstrapping` for more details.</span>
+<span class="sd">    x : np.ndarray of shape (N,)</span>
+<span class="sd">        Original map</span>
+<span class="sd">    D, index : np.ndarray or np.memmap of shape (N, N)</span>
+<span class="sd">        Distances from each vertex in increasing order, and the vertices that</span>
+<span class="sd">        they belong to. See :func:`eigenstrapping.datasets.txt2memmap`</span>
+<span class="sd">    nsurrs : int, optional</span>
+<span class="sd">        Number of surrogates. Default 10</span>
+<span class="sd">    num_modes : int, optional</span>
+<span class="sd">        Number of modes used to make the surrogates. Default 100</span>
+<span class="sd">    return_data : bool, optional</span>
+<span class="sd">        Return the surrogates. Default False</span>
+<span class="sd">    extra_diags : bool, optional</span>
+<span class="sd">        Not used</span>
+<span class="sd">    surrs : np.ndarray of shape (nsurrs, N) or str, optional</span>
+<span class="sd">        Array or file with surrogates to plot, instead of generating new ones</span>
+<span class="sd">    **params</span>
+<span class="sd">        Any other arguments of :class:`eigenstrapping.SurfaceEigenstrapping`,</span>
+<span class="sd">        which needs either `surface`, or `emodes` and `evals`, and the arguments</span>
+<span class="sd">        `ns`, `pv`, `nh` and `knn` of</span>
+<span class="sd">        :class:`brainspace.null_models.variogram.SampledSurrogateMaps`</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    if and only if return_data is True:</span>
-<span class="sd">    emp_var : (M,) np.ndarray</span>
-<span class="sd">        empirical smoothed variogram values</span>
-<span class="sd">    u0 : (M,) np.ndarray</span>
-<span class="sd">        distances at which variogram values were computed</span>
-<span class="sd">    surr_var : (nsurr, M) np.ndarray</span>
-<span class="sd">        surrogate maps&#39; smoothed variogram values</span>
+<span class="sd">    np.ndarray of shape (nsurrs, N)</span>
+<span class="sd">        The surrogates, if `return_data` is True</span>
 
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    If `return_data` is False, this function generates and shows a matplotlib</span>
-<span class="sd">    plot instance illustrating the fit of the surrogates&#39; variograms to the</span>
-<span class="sd">    target map&#39;s variogram. If `return_data` is True, this function returns the</span>
-<span class="sd">    data needed to generate such a plot (i.e., the variogram values and the</span>
-<span class="sd">    corresponding distances).</span>
-
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="c1"># check kwargs</span>
-    <span class="n">eigen_params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-    <span class="n">var_params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">eigen_args</span><span class="p">:</span>
-            <span class="n">eigen_params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">var_args</span><span class="p">:</span>
-            <span class="n">var_params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span>
-
+<span class="sd">    """</span>
+    <span class="n">eigen_params</span><span class="p">,</span> <span class="n">var_params</span> <span class="o">=</span> <span class="n">_split_params</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">surrs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># initialize</span>
-        <span class="n">eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="n">num_modes</span><span class="p">,</span> <span class="o">**</span><span class="n">eigen_params</span><span class="p">)</span>
+        <span class="n">surrs</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="n">num_modes</span><span class="p">,</span> <span class="o">**</span><span class="n">eigen_params</span><span class="p">)(</span><span class="n">n</span><span class="o">=</span><span class="n">nsurrs</span><span class="p">)</span>
+    <span class="n">surrs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">dataio</span><span class="p">(</span><span class="n">surrs</span><span class="p">))</span>
     
-        <span class="c1"># surrogates</span>
-        <span class="n">surrs</span> <span class="o">=</span> <span class="n">eigen</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">nsurrs</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">surrs</span> <span class="o">=</span> <span class="n">surrs</span>
-        <span class="n">nsurrs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">surrs</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'Surrogates computed, computing stats...'</span><span class="p">)</span>
+    <span class="n">_plot_fit</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="o">**</span><span class="n">var_params</span><span class="p">)</span>
     
-    <span class="c1"># plot variogram</span>
-    <span class="c1"># Instantiate surrogate map generator</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Surrogates computed, computing stats...&#39;</span><span class="p">)</span>
-    <span class="c1"># if eigen_params[&#39;parcellation&#39;]:</span>
-    <span class="c1">#     parcellation = eigen_params[&#39;parcellation&#39;]</span>
-    <span class="c1">#     x = calc_parcellate(parcellation, data_input=x)</span>
-    <span class="c1">#     surrs = calc_parcellate(parcellation, data_input=surrs).T</span>
-    <span class="c1">#     generator = Base(x=x, D=D)</span>
-        
-    <span class="c1">#     emp_var, u0 = generator.compute_smooth_variogram(x, return_h=True)</span>
-
-    <span class="c1">#     # Compute surrogate map variograms</span>
-    <span class="c1">#     surr_var = np.empty((nsurrs, generator.nh))</span>
-    <span class="c1">#     for i in range(nsurrs):</span>
-    <span class="c1">#         surr_var[i] = generator.compute_smooth_variogram(surrs[i])</span>
-        
-    <span class="c1"># else:</span>
-    <span class="c1"># if D or index is None:</span>
-    <span class="c1">#     print(&#39;No surface distance matrix given, calculating - may take a while...&#39;)</span>
-    <span class="c1">#     distmat = geodesic_distmat(eigen_params[&#39;surface&#39;], n_jobs=eigen_params[&#39;n_jobs&#39;])</span>
-    <span class="c1">#     d = os.path.dirname(__file__)</span>
-    <span class="c1">#     file = os.path.join(d, &#39;distmat.txt&#39;)</span>
-    <span class="c1">#     np.savetxt(file, distmat)</span>
-    <span class="c1">#     dict_dist = txt2memmap(file, output_dir=d)</span>
-    <span class="c1">#     D = np.load(dict_dist[&#39;distmat&#39;])</span>
-    <span class="c1">#     index = np.load(dict_dist[&#39;index&#39;])</span>
-    <span class="n">generator</span> <span class="o">=</span> <span class="n">SampledSurrogateMaps</span><span class="p">(</span><span class="o">**</span><span class="n">var_params</span><span class="p">)</span>
-    <span class="n">generator</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
-
-    <span class="n">nsurrs_var</span> <span class="o">=</span> <span class="n">nsurrs</span>
-    <span class="k">if</span> <span class="n">nsurrs</span> <span class="o">&gt;</span> <span class="mi">50</span><span class="p">:</span>
-        <span class="n">nsurrs_var</span> <span class="o">=</span> <span class="mi">50</span>
-    <span class="c1"># Compute target &amp; surrogate map variograms</span>
-    <span class="n">surr_var</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="n">emp_var_samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="n">u0_samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nsurrs_var</span><span class="p">):</span>
-        <span class="n">xi</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_check_map</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">idx</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">xi</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>  <span class="c1"># Randomly sample a subset of brain areas</span>
-        <span class="n">v</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">compute_variogram</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
-        <span class="n">u</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_dist</span><span class="p">[</span><span class="n">idx</span><span class="p">,</span> <span class="p">:]</span>
-        <span class="n">umax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">pv</span><span class="p">)</span>
-        <span class="n">uidx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">u</span> <span class="o">&lt;</span> <span class="n">umax</span><span class="p">)</span>
-        <span class="n">emp_var_i</span><span class="p">,</span> <span class="n">u0i</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">smooth_variogram</span><span class="p">(</span>
-            <span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">return_h</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">emp_var_samples</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">u0_samples</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">emp_var_i</span><span class="p">,</span> <span class="n">u0i</span>
-        <span class="c1"># Surrogate</span>
-        <span class="n">surri</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_check_map</span><span class="p">(</span><span class="n">surrs</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-        <span class="n">v_null</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">compute_variogram</span><span class="p">(</span><span class="n">surri</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
-        <span class="n">surr_var</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">smooth_variogram</span><span class="p">(</span>
-            <span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">v</span><span class="o">=</span><span class="n">v_null</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">return_h</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-
-    <span class="n">u0</span> <span class="o">=</span> <span class="n">u0_samples</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">emp_var</span> <span class="o">=</span> <span class="n">emp_var_samples</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    
-    <span class="c1">#u0, emp_var, surr_var = variogram(x, surrs, D, index, **var_params)</span>
-
-    <span class="c1"># Start with a 1x3 grid for plots</span>
-    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">nrows</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ncols</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-        
-    <span class="c1"># Variogram plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">emp_var</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s1">&#39;none&#39;</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s1">&#39;k&#39;</span><span class="p">,</span>
-               <span class="n">marker</span><span class="o">=</span><span class="s1">&#39;o&#39;</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Empirical&#39;</span><span class="p">)</span>
-    <span class="n">mu</span> <span class="o">=</span> <span class="n">surr_var</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">sigma</span> <span class="o">=</span> <span class="n">surr_var</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">mu</span><span class="o">-</span><span class="n">sigma</span><span class="p">,</span> <span class="n">mu</span><span class="o">+</span><span class="n">sigma</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span>
-                    <span class="n">edgecolor</span><span class="o">=</span><span class="s1">&#39;none&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Surrogates&#39;</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">leg</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">leg</span><span class="o">.</span><span class="n">get_frame</span><span class="p">()</span><span class="o">.</span><span class="n">set_linewidth</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Spatial separation</span><span class="se">\n</span><span class="s2">distance&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Variance&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Variogram&quot;</span><span class="p">)</span>
-        
-    <span class="c1"># Pairwise correlation plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="n">correlations</span> <span class="o">=</span> <span class="n">efficient_pearsonr</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">correlations</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">num</span><span class="o">=</span><span class="n">nsurrs</span><span class="o">//</span><span class="mi">10</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">correlations</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;r&#39;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">&#39;dashed&#39;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Distribution of correlations&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Correlation coefficient&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Frequency&quot;</span><span class="p">)</span>
-        
-    <span class="c1"># Histogram of residuals plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
-    <span class="n">residuals</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="o">-</span> <span class="n">surr</span> <span class="k">for</span> <span class="n">surr</span> <span class="ow">in</span> <span class="n">surrs</span><span class="p">]</span>
-    <span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">residuals</span><span class="p">:</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">histtype</span><span class="o">=</span><span class="s1">&#39;stepfilled&#39;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Histogram of Residuals&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Residual value&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Frequency&quot;</span><span class="p">)</span>
-    
-    <span class="c1"># Ensure spacing between plots is nice</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-    
-    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-        
     <span class="k">if</span> <span class="n">return_data</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">surrs</span></div>
 
-    
+
 <div class="viewcode-block" id="volumetric_fit">
 <a class="viewcode-back" href="../../generated/eigenstrapping.fit.volumetric_fit.html#eigenstrapping.fit.volumetric_fit">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">volumetric_fit</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">volume</span><span class="p">,</span> <span class="n">nsurrs</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> 
                    <span class="n">return_data</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">extra_diags</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Evaluate variogram fits for :class: `eigenstrapping.VolumetricEigenstrapping` </span>
-<span class="sd">    to determine how many modes to decompose volumetric map with.</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Generate surrogates of a map in a volume with</span>
+<span class="sd">    :class:`eigenstrapping.VolumetricEigenstrapping` and plot how well they</span>
+<span class="sd">    match it. The panels are those of :func:`surface_fit`.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    mask : str to mask file</span>
-<span class="sd">        Target ROI volume with 1 inside region-of-interest, and 0 elsewhere</span>
-<span class="sd">    x : str to data inside mask</span>
-<span class="sd">        Target brain map</span>
-<span class="sd">    D : (N,N) np.ndarray or np.memmap</span>
-<span class="sd">        Pairwise distance matrix between elements of `x`</span>
-<span class="sd">    index : (N,N) np.ndarray or np.memmap</span>
-<span class="sd">        See :method:`variogram.variogram`</span>
-<span class="sd">    nsurr : int, default 20</span>
-<span class="sd">        Number of simulated surrogate maps from which to compute variograms</span>
-<span class="sd">    return_data : bool, default False</span>
-<span class="sd">        if True, return: 1, the smoothed variogram values for the target</span>
-<span class="sd">        brain map; 2, the distances at which the smoothed variograms values</span>
-<span class="sd">        were computed; and 3, the surrogate maps&#39; smoothed variogram values</span>
-<span class="sd">    params :</span>
-<span class="sd">        Keyword arguments for :class: `eigenstrapping.VolumetricEigenstrapping` or</span>
-<span class="sd">        :method: `variogram.variogram`. If eigenmodes and eigenvalues have been</span>
-<span class="sd">        precomputed for the surface that `x` exists on, then pass them as `evals`</span>
-<span class="sd">        and `emodes`. If they&#39;re not given, then a `surface` must be given.</span>
-<span class="sd">        See :class: `eigenstrapping.VolumetricEigenstrapping` for more details.</span>
+<span class="sd">    x : str</span>
+<span class="sd">        File with the original map</span>
+<span class="sd">    volume : str</span>
+<span class="sd">        File with the mask of the region, which is 1 inside it and 0 elsewhere</span>
+<span class="sd">    nsurrs : int, optional</span>
+<span class="sd">        Number of surrogates. Default 10</span>
+<span class="sd">    num_modes : int, optional</span>
+<span class="sd">        Number of modes used to make the surrogates. Default 100</span>
+<span class="sd">    return_data : bool, optional</span>
+<span class="sd">        Return the surrogates. Default False</span>
+<span class="sd">    extra_diags : bool, optional</span>
+<span class="sd">        Not used</span>
+<span class="sd">    **params</span>
+<span class="sd">        Any other arguments of :class:`eigenstrapping.VolumetricEigenstrapping`,</span>
+<span class="sd">        and the arguments `ns`, `pv`, `nh` and `knn` of</span>
+<span class="sd">        :class:`brainspace.null_models.variogram.SampledSurrogateMaps`</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    if and only if return_data is True:</span>
-<span class="sd">    surrs : (N,) np.ndarray</span>
-<span class="sd">        Eigenstrapped surrogates in volume space</span>
+<span class="sd">    np.ndarray of shape (nsurrs, N)</span>
+<span class="sd">        The surrogates, if `return_data` is True</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
-    
-    <span class="c1">#check kwargs</span>
-    <span class="n">eigen_params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-    <span class="n">var_params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">eigen_args</span><span class="p">:</span>
-            <span class="n">eigen_params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">var_args</span><span class="p">:</span>
-            <span class="n">var_params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="n">arg</span><span class="p">]</span>
-            
-    <span class="c1"># initialize</span>
+<span class="sd">    """</span>
+    <span class="n">eigen_params</span><span class="p">,</span> <span class="n">var_params</span> <span class="o">=</span> <span class="n">_split_params</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
     <span class="n">eigen</span> <span class="o">=</span> <span class="n">VolumetricEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">volume</span><span class="o">=</span><span class="n">volume</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="n">num_modes</span><span class="p">,</span> <span class="o">**</span><span class="n">eigen_params</span><span class="p">)</span>
+    <span class="n">surrs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">eigen</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">nsurrs</span><span class="p">))</span>
     
-    <span class="c1"># surrogates</span>
-    <span class="n">surrs</span> <span class="o">=</span> <span class="n">eigen</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">nsurrs</span><span class="p">)</span>
-    
-    <span class="n">x</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span> <span class="o">=</span> <span class="n">eigen</span><span class="o">.</span><span class="n">calculate_distance_matrix</span><span class="p">(</span><span class="n">return_data</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    
-    <span class="c1"># Instantiate surrogate map generator</span>
-    <span class="n">generator</span> <span class="o">=</span> <span class="n">SampledSurrogateMaps</span><span class="p">(</span><span class="o">**</span><span class="n">var_params</span><span class="p">)</span>
-    <span class="n">generator</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
-
-    <span class="n">nsurrs_var</span> <span class="o">=</span> <span class="n">nsurrs</span>
-    <span class="k">if</span> <span class="n">nsurrs</span> <span class="o">&gt;</span> <span class="mi">50</span><span class="p">:</span>
-        <span class="n">nsurrs_var</span> <span class="o">=</span> <span class="mi">50</span>
-    <span class="c1"># Compute target &amp; surrogate map variograms</span>
-    <span class="n">surr_var</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="n">emp_var_samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="n">u0_samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">nsurrs_var</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">nh</span><span class="p">))</span>
-    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nsurrs_var</span><span class="p">):</span>
-        <span class="n">xi</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_check_map</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">idx</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">xi</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>  <span class="c1"># Randomly sample a subset of brain areas</span>
-        <span class="n">v</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">compute_variogram</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
-        <span class="n">u</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_dist</span><span class="p">[</span><span class="n">idx</span><span class="p">,</span> <span class="p">:]</span>
-        <span class="n">umax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">pv</span><span class="p">)</span>
-        <span class="n">uidx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">u</span> <span class="o">&lt;</span> <span class="n">umax</span><span class="p">)</span>
-        <span class="n">emp_var_i</span><span class="p">,</span> <span class="n">u0i</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">smooth_variogram</span><span class="p">(</span>
-            <span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">v</span><span class="o">=</span><span class="n">v</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">return_h</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">emp_var_samples</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">u0_samples</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">emp_var_i</span><span class="p">,</span> <span class="n">u0i</span>
-        <span class="c1"># Surrogate</span>
-        <span class="n">surri</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">_check_map</span><span class="p">(</span><span class="n">surrs</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-        <span class="n">v_null</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">compute_variogram</span><span class="p">(</span><span class="n">surri</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
-        <span class="n">surr_var</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">smooth_variogram</span><span class="p">(</span>
-            <span class="n">u</span><span class="o">=</span><span class="n">u</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">v</span><span class="o">=</span><span class="n">v_null</span><span class="p">[</span><span class="n">uidx</span><span class="p">],</span> <span class="n">return_h</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-
-    <span class="n">u0</span> <span class="o">=</span> <span class="n">u0_samples</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">emp_var</span> <span class="o">=</span> <span class="n">emp_var_samples</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-    <span class="c1"># Start with a 1x3 grid for plots</span>
-    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">nrows</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ncols</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-        
-    <span class="c1"># Variogram plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">emp_var</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s1">&#39;none&#39;</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s1">&#39;k&#39;</span><span class="p">,</span>
-               <span class="n">marker</span><span class="o">=</span><span class="s1">&#39;o&#39;</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Empirical&#39;</span><span class="p">)</span>
-    <span class="n">mu</span> <span class="o">=</span> <span class="n">surr_var</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">sigma</span> <span class="o">=</span> <span class="n">surr_var</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">mu</span><span class="o">-</span><span class="n">sigma</span><span class="p">,</span> <span class="n">mu</span><span class="o">+</span><span class="n">sigma</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span>
-                    <span class="n">edgecolor</span><span class="o">=</span><span class="s1">&#39;none&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Surrogates&#39;</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Spatial separation</span><span class="se">\n</span><span class="s2">distance&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Variance&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Variogram&quot;</span><span class="p">)</span>
-        
-    <span class="c1"># Pairwise correlation plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="n">correlations</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">efficient_pearsonr</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surrs</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">correlations</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="n">nsurrs_var</span><span class="o">//</span><span class="mi">2</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;#377eb8&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">correlations</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;r&#39;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">&#39;dashed&#39;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Distribution of correlations&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Correlation coefficient&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Frequency&quot;</span><span class="p">)</span>
-        
-    <span class="c1"># Histogram of residuals plot</span>
-    <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
-    <span class="n">residuals</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="o">-</span> <span class="n">surr</span> <span class="k">for</span> <span class="n">surr</span> <span class="ow">in</span> <span class="n">surrs</span><span class="p">]</span>
-    <span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">residuals</span><span class="p">:</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">histtype</span><span class="o">=</span><span class="s1">&#39;stepfilled&#39;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;top&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="s1">&#39;right&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Histogram of Residuals&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">&quot;Residual value&quot;</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">&quot;Frequency&quot;</span><span class="p">)</span>
-    
-    <span class="c1"># Ensure spacing between plots is nice</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-    
-    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+    <span class="n">masked_data</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span> <span class="o">=</span> <span class="n">eigen</span><span class="o">.</span><span class="n">calculate_distance_matrix</span><span class="p">(</span><span class="n">return_data</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">_plot_fit</span><span class="p">(</span><span class="n">masked_data</span><span class="p">,</span> <span class="n">surrs</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="o">**</span><span class="n">var_params</span><span class="p">)</span>
     
     <span class="k">if</span> <span class="n">return_data</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">surrs</span></div>

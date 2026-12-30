@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Features &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -109,7 +109,22 @@ Documentation can be found <a class="reference external" href="https://eigenstra
 <li><p>A growing library of eigenmodes of standard surfaces and surface densities (fsaverage, fsLR)</p></li>
 <li><p>Cortical and subcortical null models for assessing statistical correspondence between brain maps</p></li>
 <li><p>Generation of geometric eigenmodes on user-derived surfaces</p></li>
+<li><p>Checks on the assumptions of a test: whether a map is homogeneous
+(<code class="docutils literal notranslate"><span class="pre">SurfaceEigenstrapping.homogeneity_test</span></code>), and a p-value that holds if either map is modelled
+correctly (<code class="docutils literal notranslate"><span class="pre">eigenstrapping.stats.compare_maps_both</span></code>)</p></li>
 </ul>
+</section>
+<section id="when-is-the-test-exact">
+<h1>When is the test exact?<a class="headerlink" href="#when-is-the-test-exact" title="Link to this heading"></a></h1>
+<p>Eigenstrapped surrogates are exchangeable with the observed map if and only if its scaled
+coefficients are rotationally invariant within each eigengroup. The test is then exact for any
+statistic, without assuming normality. In practice this means that the variance and smoothness of
+the map should not differ systematically between regions. Only the map being randomised has to
+meet this condition.</p>
+<p>The proofs are written in <a class="reference external" href="https://lean-lang.org/">Lean 4</a>, which checks every step, and are in
+<a class="reference external" href="https://github.com/SNG-Newy/eigenstrapping/tree/main/lean-pkg">lean-pkg</a>. The
+<a class="reference external" href="https://github.com/SNG-Newy/eigenstrapping/blob/main/lean-pkg/README.md">README</a> there lists
+what is and is not proved, and how to build it. The Python package does not need Lean.</p>
 </section>
 <section id="installation-guide">
 <h1>Installation Guide<a class="headerlink" href="#installation-guide" title="Link to this heading"></a></h1>
@@ -135,7 +150,6 @@ Documentation can be found <a class="reference external" href="https://eigenstra
 <li><p><a class="reference external" href="https://pandas.pydata.org/">pandas</a></p></li>
 <li><p><a class="reference external" href="https://pypi.org/project/gdown/">gdown</a> (optional, required for Google Drive downloads)</p></li>
 <li><p><a class="reference external" href="https://github.com/MICA-MNI/BrainSpace/tree/master/">brainspace</a></p></li>
-<li><p><a class="reference external" href="https://github.com/netneurolab/netneurotools">netneurotools</a></p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">nibabel</span></code> and <code class="docutils literal notranslate"><span class="pre">nilearn</span></code> are required for surfaces and volumes. <code class="docutils literal notranslate"><span class="pre">matplotlib</span></code>
 is only required for fitting plots in <cite>eigenstrapping.fit</cite> and some of the surface
@@ -182,10 +196,12 @@ libraries, without the user specifying (as default behavior, this can be turned 
 </section>
 <section id="license-information">
 <h1>License information<a class="headerlink" href="#license-information" title="Link to this heading"></a></h1>
-<p>This work is licensed under a
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License <code class="docutils literal notranslate"><span class="pre">cc-by-nc-sa</span></code>.
-The full license can be found in the
-<a class="reference external" href="https://github.com/SNG-newy/eigenstrapping/blob/main//LICENSE">LICENSE</a> file in the <code class="docutils literal notranslate"><span class="pre">eigenstrapping</span></code> distribution.</p>
+<p><code class="docutils literal notranslate"><span class="pre">eigenstrapping</span></code>, including its documentation and the Lean proofs, is licensed under the
+Creative Commons Attribution-NonCommercial 4.0 International License (<code class="docutils literal notranslate"><span class="pre">CC</span> <span class="pre">BY-NC</span> <span class="pre">4.0</span></code>).
+The full text is in the <a class="reference external" href="https://github.com/SNG-Newy/eigenstrapping/blob/main/LICENSE">LICENSE</a> file.</p>
+<p>Some functions come from other projects and stay under the licenses of those projects, which are
+listed in <a class="reference external" href="https://github.com/SNG-Newy/eigenstrapping/blob/main/NOTICE.md">NOTICE.md</a>. The example
+data stay under the terms of their sources.</p>
 </section>
 <section id="contents">
 <h1>Contents<a class="headerlink" href="#contents" title="Link to this heading"></a></h1>

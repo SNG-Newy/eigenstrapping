@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eigenstrapping general usage &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -163,8 +163,8 @@ on.</p>
 can be called in similar ways, but accept slightly different inputs:</p>
 <div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurfaceEigenstrapping</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">surf_eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">&#39;path/to/your/data/file&#39;</span><span class="p">,</span>
-<span class="go">                                       surface=&#39;path/to/your/surface.surf.gii&#39;)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">surf_eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">'path/to/your/data/file'</span><span class="p">,</span>
+<span class="go">                                       surface='path/to/your/surface.surf.gii')</span>
 <span class="go">Computing eigenmodes on surface using N=200 modes</span>
 <span class="go">TriaMesh with regular Laplace-Beltrami</span>
 <span class="go">Solver: spsolve (LU decomposition) ...</span>
@@ -205,8 +205,8 @@ surface):</p>
 <p>You can specify how many modes you want to calculate for the mesh by setting
 <code class="docutils literal notranslate"><span class="pre">num_modes=&lt;num_modes&gt;</span></code>. For example, if I want to solve 5000 modes on the cortical
 mesh:</p>
-<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">surf_eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">&#39;path/to/your/data/file&#39;</span><span class="p">,</span>
-<span class="go">                                       surface=&#39;path/to/your/surface.surf.gii&#39;,</span>
+<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">surf_eigen</span> <span class="o">=</span> <span class="n">SurfaceEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">'path/to/your/data/file'</span><span class="p">,</span>
+<span class="go">                                       surface='path/to/your/surface.surf.gii',</span>
 <span class="go">                                       num_modes=5000)</span>
 <span class="go">Computing eigenmodes on surface using N=5000 modes</span>
 <span class="go">TriaMesh with regular Laplace-Beltrami</span>
@@ -246,8 +246,8 @@ indexing WILL NOT work.</p>
 <a class="reference internal" href="../api.html#module-eigenstrapping.stats" title="eigenstrapping.stats"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.stats</span></code></a> module.</p>
 <p>The use of the <a class="reference internal" href="../generated/eigenstrapping.VolumetricEigenstrapping.html#eigenstrapping.VolumetricEigenstrapping" title="eigenstrapping.VolumetricEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">eigenstrapping.VolumetricEigenstrapping</span></code></a> class is
 very similar, with a slight difference:</p>
-<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">vol_eigen</span> <span class="o">=</span> <span class="n">VolumetricEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">&#39;/path/to/your/data/volume.nii&#39;</span><span class="p">,</span>
-<span class="go">                                         volume=&#39;/path/to/your/ROI/or/Mask.nii&#39;)</span>
+<div class="highlight-py notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">vol_eigen</span> <span class="o">=</span> <span class="n">VolumetricEigenstrapping</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="s1">'/path/to/your/data/volume.nii'</span><span class="p">,</span>
+<span class="go">                                         volume='/path/to/your/ROI/or/Mask.nii')</span>
 </pre></div>
 </div>
 <p>If <code class="docutils literal notranslate"><span class="pre">gmsh</span></code>, FreeSurfer, and Connectome Workbench are installed and sourced

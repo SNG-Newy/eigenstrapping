@@ -1,0 +1,12 @@
+﻿eigenstrapping.stats.compare_maps_both
+======================================
+
+.. currentmodule:: eigenstrapping.stats
+
+.. autofunction:: compare_maps_both
+
+.. .. include:: modules/eigenstrapping.stats.compare_maps_both.examples
+
+.. raw:: html
+
+    <div style='clear:both'></div>

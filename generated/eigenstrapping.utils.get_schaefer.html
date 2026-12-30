@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.utils.get_schaefer &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -110,23 +110,31 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="eigenstrapping.utils.get_schaefer">
 <span class="sig-prename descclassname"><span class="pre">eigenstrapping.utils.</span></span><span class="sig-name descname"><span class="pre">get_schaefer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">vers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'fsaverage5'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">networks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'7'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">400</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/utils.html#get_schaefer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.utils.get_schaefer" title="Link to this definition"></a></dt>
-<dd><p>Returns CSchaefer 2018 atlases as dictionary</p>
+<dd><p>Get the Schaefer 2018 atlas, and download it if it is not in <cite>data_dir</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>vers</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Which version of the atlases to get. Default: ‘fsaverage5’</p></li>
-<li><p><strong>data_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(in Python v3.13)"><em>os.PathLike</em></a><em>, </em><em>optional</em>) – Data directory where downloaded atlases should be stored. If not
-specified will default to $NNT_DATA or ~/nnt-data</p></li>
-<li><p><strong>networks</strong> (<em>{'7'</em><em>, </em><em>'17'}</em><em>, </em><em>optional</em>) – Which networks to get for Schaefer 2018 atlas. Default: ‘7’</p></li>
+<li><p><strong>vers</strong> (<em>{'fsaverage'</em><em>, </em><em>'fsaverage5'</em><em>, </em><em>'fsaverage6'</em><em>, </em><em>'fslr32k'}</em><em>, </em><em>optional</em>) – Surface that the atlas is on. Default ‘fsaverage5’</p></li>
+<li><p><strong>data_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Folder for downloaded files. Default is the one named by the environment
+variable NNT_DATA or, without that, <code class="docutils literal notranslate"><span class="pre">~/nnt-data</span></code>. Atlases that
+<cite>netneurotools</cite> downloaded there are used again.</p></li>
+<li><p><strong>networks</strong> (<em>{'7'</em><em>, </em><em>'17'}</em><em>, </em><em>optional</em>) – Number of networks that the parcels are assigned to. Default ‘7’</p></li>
+<li><p><strong>scale</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of parcels, a multiple of 100 up to 1000. Default 400</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Filenames where left [0] and right [1] hemisphere labels are kept</p>
+<dd class="field-even"><p>Annotation files of the left and right hemispheres, as <cite>lh</cite> and <cite>rh</cite>. For
+‘fslr32k’ there is one file for both.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#list" title="(in Python v3.13)">list</a> of filenames</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
+<p class="rubric">References</p>
+<p>Schaefer, A., Kong, R., Gordon, E. M., Laumann, T. O., Zuo, X. N., Holmes,
+A. J., Eickhoff, S. B., &amp; Yeo, B. T. T. (2018). Local-global parcellation of
+the human cerebral cortex from intrinsic functional connectivity MRI.
+Cerebral Cortex, 28(9), 3095-3114.</p>
 </dd></dl>
 
 <div style='clear:both'></div></section>

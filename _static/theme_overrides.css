@@ -1,17 +1,6 @@
-/* override table width restrictions */
-@media screen and (min-width: 767px) {
+/* wrap long text in table cells, instead of adding a scroll bar */
+.wy-table-responsive { overflow: visible !important; }
+.wy-table-responsive td { white-space: normal !important; }
 
-   .wy-table-responsive table td {
-      /* !important prevents the common CSS stylesheets from overriding
-         this as on RTD they are loaded after this stylesheet */
-      white-space: normal !important;
-   }
-
-   .wy-table-responsive {
-      overflow: visible !important;
-   }
-}
-
-.headerlink::after {
-    font-size: 0px;
-}
+/* hide the link symbol after headings */
+.headerlink::after { font-size: 0; }

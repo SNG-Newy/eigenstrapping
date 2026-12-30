@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.SurfaceEigenstrapping &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -100,7 +100,7 @@
 <h1>eigenstrapping.SurfaceEigenstrapping<a class="headerlink" href="#eigenstrapping-surfaceeigenstrapping" title="Link to this heading"></a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="eigenstrapping.SurfaceEigenstrapping">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">eigenstrapping.</span></span><span class="sig-name descname"><span class="pre">SurfaceEigenstrapping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emodes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decomp_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">medial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">randomize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_cholmod</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add_res</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">truncate_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ret_fwhm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">truncate_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_rotations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parcellation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_nn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nn_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'original'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eigen_perms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#SurfaceEigenstrapping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.SurfaceEigenstrapping" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">eigenstrapping.</span></span><span class="sig-name descname"><span class="pre">SurfaceEigenstrapping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emodes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decomp_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">medial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">randomize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_cholmod</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add_res</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">truncate_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ret_fwhm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">truncate_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_rotations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parcellation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_nn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nn_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'original'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eigen_perms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rescale_exponent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#SurfaceEigenstrapping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.SurfaceEigenstrapping" title="Link to this definition"></a></dt>
 <dd><p>Compute the eigenmodes and eigenvalues of the surface in <cite>surface</cite> and
 resample the hypersphere bounded by the eigengroups contained within <cite>emodes</cite>,
 to reconstruct the data using coefficients conditioned on the original data
@@ -159,7 +159,11 @@ and for eigengroup 1, this is resampling the surface of the
 </dl>
 </li>
 <li><dl class="simple">
-<dt>reconstruct the null data by multiplying the original coefficients</dt><dd><p>by the new eigenmodes</p>
+<dt>reconstruct the null data by multiplying the original coefficients</dt><dd><p>by the new eigenmodes
+NOTE: the same map is obtained by applying the rotations to the
+coefficients and keeping the original eigenmodes. This is how it
+is computed, as it is much faster. The new eigenmodes themselves
+are given by <cite>generate(output_modes=True)</cite></p>
 </dd>
 </dl>
 </li>
@@ -167,7 +171,7 @@ and for eigengroup 1, this is resampling the surface of the
 <dt>resamples the null data by performing rank-ordering to replicate</dt><dd><p>the reconstructed data term, then adds the noise term back into the
 null data to produce a surrogate that replicates the original
 variance of the empirical data.
-* Only performed if <cite>resample</cite> = True.</p>
+* True is default behavior. If you wish to turn off, pass <cite>resample=False</cite></p>
 </dd>
 </dl>
 </li>
@@ -311,6 +315,32 @@ of empirical variogram and randomization of values.</p>
 <dt class="field-even">type use_cholmod<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, optional</p>
 </dd>
+<dt class="field-odd">param truncate_modes<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Whether to keep only the eigengroups with wavelengths of at least
+2*FWHM of <cite>data</cite>. See <code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.geometry.truncate_emodes()</span></code>.
+Requires <cite>surface</cite> and <code class="docutils literal notranslate"><span class="pre">wb_command</span></code>. The estimated 2*FWHM is stored
+in <code class="docutils literal notranslate"><span class="pre">self.fwhm</span></code>. Default False.</p>
+</dd>
+<dt class="field-even">type truncate_modes<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool, optional</p>
+</dd>
+<dt class="field-odd">param truncate_args<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Further arguments to <code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.geometry.truncate_emodes()</span></code>,
+e.g. <code class="docutils literal notranslate"><span class="pre">{'per_spectrum':</span> <span class="pre">0.9}</span></code>. Default None.</p>
+</dd>
+<dt class="field-even">type truncate_args<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict, optional</p>
+</dd>
+<dt class="field-odd">param rescale_exponent<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Exponent <cite>s</cite> of the eigenvalue rescaling. Modes are divided by
+<code class="docutils literal notranslate"><span class="pre">evals**(s/2)</span></code> before rotation and multiplied by it afterwards.
+The default of 1 is the published method. If modal power falls as
+<code class="docutils literal notranslate"><span class="pre">evals**(-s)</span></code>, that value of <cite>s</cite> gives every rescaled coefficient in
+a group the same variance, which the rotations assume.</p>
+</dd>
+<dt class="field-even">type rescale_exponent<span class="colon">:</span></dt>
+<dd class="field-even"><p>float, optional</p>
+</dd>
 </dl>
 <p>:raises ValueError : Inappropriate inputs:</p>
 <dl class="py method">
@@ -345,7 +375,7 @@ matplotlib.pyplot for further use.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_vertices</em><em>,</em><em>)</em>) – Data to decompose and reconstruct for eigen spectrum.</p></li>
-<li><p><strong>show</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Flag whether to show plot, default True</p></li>
+<li><p><strong>show</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Flag whether to show plot, default True</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -363,11 +393,50 @@ matplotlib.pyplot for further use.</p>
 <span class="sig-name descname"><span class="pre">generate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#SurfaceEigenstrapping.generate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.SurfaceEigenstrapping.generate" title="Link to this definition"></a></dt>
 <dd><p>Generate eigensphere resampled surrogate.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>surrogate_data</strong> – Eigensphere resampled surrogate</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>output_modes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Return the rotated modes instead of a surrogate. From the same
+random state, these modes and the original coefficients give the
+surrogate before amplitude adjustment (if <cite>randomize</cite> is False).
+Default False</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>np.ndarray</p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>surrogate_data</strong> – Eigensphere resampled surrogate</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="eigenstrapping.SurfaceEigenstrapping.homogeneity_test">
+<span class="sig-name descname"><span class="pre">homogeneity_test</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#SurfaceEigenstrapping.homogeneity_test"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.SurfaceEigenstrapping.homogeneity_test" title="Link to this definition"></a></dt>
+<dd><p>Test the assumption behind the surrogates: that the statistics of the
+map are the same everywhere on the surface, so that rotated versions of
+the map are as likely as the map itself.</p>
+<p>The log variance of the map in each region of <cite>labels</cite> and, if a surface
+was given, its log mean squared gradient along mesh edges are compared
+with the same quantities in <cite>n</cite> surrogates. A small p-value means that
+the variance or smoothness of the map differs between regions by more
+than the surrogates allow, in which case p-values from the surrogates
+may be too small. A large p-value does not prove homogeneity.</p>
+<p>Uses the map as reconstructed by the modes, before amplitude
+adjustment or addition of residuals.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>labels</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_vertices</em><em>,</em><em>)</em>) – Region of each vertex, for the whole surface. Vertices with label 0
+and in the medial wall are ignored.</p></li>
+<li><p><strong>n</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of surrogates. Default 1000</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><ul class="simple">
+<li><p><strong>pvalue</strong> (<em>float</em>) – P-value of the test</p></li>
+<li><p><strong>zscores</strong> (<em>np.ndarray of shape (n_regions,) or (2, n_regions)</em>) – Variance (first row) and roughness (second row, if a surface was
+given) of the map in each region, relative to the surrogates</p></li>
+</ul>
+</p>
 </dd>
 </dl>
 </dd></dl>
@@ -383,12 +452,12 @@ surface by input to <cite>data</cite>.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>surface</strong> (<em>nib.GiftiImage class</em><em> or </em><em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_vertices</em><em>, </em><em>3</em><em>)</em>) – A single surface to plot.</p></li>
 <li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_vertices</em><em>,</em><em>)</em>) – Data to plot on the surface</p></li>
-<li><p><strong>hemi</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Which hemisphere to plot. The default is ‘left’.</p></li>
-<li><p><strong>view</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Which view to look at the surface.
+<li><p><strong>hemi</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Which hemisphere to plot. The default is ‘left’.</p></li>
+<li><p><strong>view</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Which view to look at the surface.
 The default is ‘lateral’. Accepted strings are detailed in
 the docs for nilearn.plotting</p></li>
-<li><p><strong>cmap</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em> or </em><em>matplotlib.cm class</em>) – Which colormap to plot the surface with, default is ‘viridis’</p></li>
-<li><p><strong>show</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Flag whether to show the plot, default is True</p></li>
+<li><p><strong>cmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>matplotlib.cm class</em>) – Which colormap to plot the surface with, default is ‘viridis’</p></li>
+<li><p><strong>show</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Flag whether to show the plot, default is True</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>

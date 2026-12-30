@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.datasets.txt2memmap &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -106,36 +106,36 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="eigenstrapping.datasets.txt2memmap">
 <span class="sig-prename descclassname"><span class="pre">eigenstrapping.datasets.</span></span><span class="sig-name descname"><span class="pre">txt2memmap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dist_file</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maskfile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delimiter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'</span> <span class="pre">'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/datasets/base.html#txt2memmap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.datasets.txt2memmap" title="Link to this definition"></a></dt>
-<dd><p>Export distance matrix to memory-mapped array.</p>
+<dd><p>Convert a distance matrix in a text file to the two memory-mapped arrays
+needed for variograms: the distances from each vertex in increasing order,
+and the vertices that they belong to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>dist_file</strong> (<em>filename</em>) – Path to <cite>delimiter</cite>-separated distance matrix file</p></li>
-<li><p><strong>output_dir</strong> (<em>filename</em>) – Path to directory in which output files will be written</p></li>
-<li><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Prefix to add to start of filenames {‘distmat.npy’, ‘index.npy’}, default None</p></li>
-<li><p><strong>suffix</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Suffix to add to end of filenames {‘distmat.npy’, ‘index.npy’}, default None</p></li>
-<li><p><strong>maskfile</strong> (<em>filename</em><em> or </em><em>np.ndarray</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – Path to a neuroimaging/txt file containing a mask, or a mask
-represented as a numpy array. Mask scalars are cast to boolean, and
-all elements not equal to zero will be masked.</p></li>
-<li><p><strong>delimiter</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Delimiting character in <cite>dist_file</cite></p></li>
+<li><p><strong>dist_file</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Text file with one row of the square matrix on each line</p></li>
+<li><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Existing folder for the output, which is written to the files
+<code class="docutils literal notranslate"><span class="pre">{prefix}distmat{suffix}.npy</span></code> and <code class="docutils literal notranslate"><span class="pre">{prefix}index{suffix}.npy</span></code></p></li>
+<li><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Text to add to the names of the output files</p></li>
+<li><p><strong>suffix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Text to add to the names of the output files</p></li>
+<li><p><strong>maskfile</strong> (<em>np.ndarray</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Array or file that is not zero at the vertices to leave out. This is
+also written to <code class="docutils literal notranslate"><span class="pre">mask.txt</span></code> in <cite>output_dir</cite>.</p></li>
+<li><p><strong>delimiter</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Character between the numbers in <cite>dist_file</cite>. Default is a space</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Keys are ‘D’ and ‘index’; values are absolute paths to the
-corresponding binary files on disk.</p>
+<dd class="field-even"><p>Names of the output files, with keys ‘distmat’ and ‘index’</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)">dict</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IOError" title="(in Python v3.15)"><strong>IOError</strong></a> – <cite>output_dir</cite> does not exist</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – <cite>maskfile</cite> does not have one value for each row of the matrix</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – The matrix is not square</p></li>
+</ul>
 </dd>
 </dl>
-<p class="rubric">Notes</p>
-<p>Each row of the distance matrix is sorted before writing to file. Thus, a
-second mem-mapped array is necessary, the i-th row of which contains
-argsort(d[i]).
-If <cite>maskfile</cite> is not None, a binary mask.txt file will also be written to
-the output directory.</p>
-<p>:raises IOError : <cite>output_dir</cite> doesn’t exist:
-:raises ValueError : Mask image and distance matrix have inconsistent sizes:</p>
 </dd></dl>
 
 <div style='clear:both'></div></section>

@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reference API &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -105,10 +105,12 @@
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.rotations.direct_method.html">eigenstrapping.rotations.direct_method</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.rotations.indirect_method.html">eigenstrapping.rotations.indirect_method</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.rotations.rotate_matrix.html">eigenstrapping.rotations.rotate_matrix</a></li>
+<li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.rotations.rotate_coefficients.html">eigenstrapping.rotations.rotate_coefficients</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#module-eigenstrapping.stats"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.stats</span></code> - Statistical functions</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.stats.compare_maps.html">eigenstrapping.stats.compare_maps</a></li>
+<li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.stats.compare_maps_both.html">eigenstrapping.stats.compare_maps_both</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.stats.gpd_inference.html">eigenstrapping.stats.gpd_inference</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.stats.msle.html">eigenstrapping.stats.msle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.stats.joint_differential_entropy.html">eigenstrapping.stats.joint_differential_entropy</a></li>
@@ -195,16 +197,17 @@
 </section>
 <section id="module-eigenstrapping.dataio">
 <span id="eigenstrapping-dataio-data-helpers"></span><h2><a class="toc-backref" href="#id2" role="doc-backlink"><a class="reference internal" href="#module-eigenstrapping.dataio" title="eigenstrapping.dataio"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.dataio</span></code></a> - Data helpers</a><a class="headerlink" href="#module-eigenstrapping.dataio" title="Link to this heading"></a></h2>
+<p>Reading brain maps and surfaces from arrays and files</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.dataio.dataio.html#eigenstrapping.dataio.dataio" title="eigenstrapping.dataio.dataio"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.dataio.dataio</span></code></a>(x)</p></td>
-<td><p>Data I/O for core classes.</p></td>
+<td><p>Get a brain map as an array, from memory or from a file.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.dataio.load.html#eigenstrapping.dataio.load" title="eigenstrapping.dataio.load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.dataio.load</span></code></a>(filename)</p></td>
-<td><p>Load data contained in a CIFTI2-/GIFTI-format neuroimaging file.</p></td>
+<td><p>Read a brain map from any image that nibabel can open.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.dataio.load_surface.html#eigenstrapping.dataio.load_surface" title="eigenstrapping.dataio.load_surface"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.dataio.load_surface</span></code></a>(filename)</p></td>
-<td><p>Load data stored in a GIFTI (.gii) neuroimaging file.</p></td>
+<td><p>Read a surface mesh from a GIFTI file.</p></td>
 </tr>
 </tbody>
 </table>
@@ -226,28 +229,28 @@
 <td><p>Loads all the files for the subcortical structures used in the paper - cortical-subcortical gradients and the subcortical ROIs from the 25% probability Harvard-Oxford atlas.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.datasets.fetch_data.html#eigenstrapping.datasets.fetch_data" title="eigenstrapping.datasets.fetch_data"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.datasets.fetch_data</span></code></a>(*[, ...])</p></td>
-<td><p>Downloads files for brain surfaces and eigenmodes matching requested variables</p></td>
+<td><p>Download the files of a dataset that have the requested properties.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.datasets.txt2memmap.html#eigenstrapping.datasets.txt2memmap" title="eigenstrapping.datasets.txt2memmap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.datasets.txt2memmap</span></code></a>(...[, ...])</p></td>
-<td><p>Export distance matrix to memory-mapped array.</p></td>
+<td><p>Convert a distance matrix in a text file to the two memory-mapped arrays needed for variograms: the distances from each vertex in increasing order, and the vertices that they belong to.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.datasets.load_memmap.html#eigenstrapping.datasets.load_memmap" title="eigenstrapping.datasets.load_memmap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.datasets.load_memmap</span></code></a>(filename)</p></td>
-<td><p>Load a memory-mapped array.</p></td>
+<td><p>Open an array in a <code class="docutils literal notranslate"><span class="pre">.npy</span></code> file without reading it into memory.</p></td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="module-eigenstrapping.fit">
 <span id="eigenstrapping-fit-variogram-fits"></span><h2><a class="toc-backref" href="#id4" role="doc-backlink"><a class="reference internal" href="#module-eigenstrapping.fit" title="eigenstrapping.fit"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.fit</span></code></a> - Variogram fits</a><a class="headerlink" href="#module-eigenstrapping.fit" title="Link to this heading"></a></h2>
-<p>Eigenmode resampling on the cortex. Use fit.surface_fit() to determine how many
-modes to use to capture the empirical variogram.</p>
+<p>Checking surrogate maps against the original map. Use <a class="reference internal" href="generated/eigenstrapping.fit.surface_fit.html#eigenstrapping.fit.surface_fit" title="eigenstrapping.fit.surface_fit"><code class="xref py py-func docutils literal notranslate"><span class="pre">surface_fit()</span></code></a> or
+<a class="reference internal" href="generated/eigenstrapping.fit.volumetric_fit.html#eigenstrapping.fit.volumetric_fit" title="eigenstrapping.fit.volumetric_fit"><code class="xref py py-func docutils literal notranslate"><span class="pre">volumetric_fit()</span></code></a> to find how many modes are needed to capture its variogram.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.fit.surface_fit.html#eigenstrapping.fit.surface_fit" title="eigenstrapping.fit.surface_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.fit.surface_fit</span></code></a>(x[, D, ...])</p></td>
-<td><p>Evaluate variogram fits for :class: <cite>eigenstrapping.SurfaceEigenstrapping</cite> to determine how many modes to decompose surface map with. Returns two plots:     left - variogram fit     middle - surrogate pairwise correlation with original map <cite>x</cite>     right - histogram of surrogate residuals with original map <cite>x</cite>.</p></td>
+<td><p>Generate surrogates of a surface map with <a class="reference internal" href="generated/eigenstrapping.SurfaceEigenstrapping.html#eigenstrapping.SurfaceEigenstrapping" title="eigenstrapping.SurfaceEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">eigenstrapping.SurfaceEigenstrapping</span></code></a> and plot how well they match it. This shows whether <cite>num_modes</cite> is large enough. From left to right, the panels show:     1. the variograms of the map and the surrogates     2. the correlations of the surrogates with the map     3. the differences between the map and each surrogate.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.fit.volumetric_fit.html#eigenstrapping.fit.volumetric_fit" title="eigenstrapping.fit.volumetric_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.fit.volumetric_fit</span></code></a>(x, volume)</p></td>
-<td><p>Evaluate variogram fits for :class: <cite>eigenstrapping.VolumetricEigenstrapping</cite> to determine how many modes to decompose volumetric map with.</p></td>
+<td><p>Generate surrogates of a map in a volume with <a class="reference internal" href="generated/eigenstrapping.VolumetricEigenstrapping.html#eigenstrapping.VolumetricEigenstrapping" title="eigenstrapping.VolumetricEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">eigenstrapping.VolumetricEigenstrapping</span></code></a> and plot how well they match it.</p></td>
 </tr>
 </tbody>
 </table>
@@ -332,6 +335,9 @@ modes to use to capture the empirical variogram.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.rotations.rotate_matrix.html#eigenstrapping.rotations.rotate_matrix" title="eigenstrapping.rotations.rotate_matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.rotations.rotate_matrix</span></code></a>(M[, ...])</p></td>
 <td><p>Rotate an (n/m)-by-n matrix of arbitrary length n by the two methods as outlined in [1].</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.rotations.rotate_coefficients.html#eigenstrapping.rotations.rotate_coefficients" title="eigenstrapping.rotations.rotate_coefficients"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.rotations.rotate_coefficients</span></code></a>(...)</p></td>
+<td><p>Rotate the coefficients of a map within each eigengroup.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -340,42 +346,45 @@ modes to use to capture the empirical variogram.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.compare_maps.html#eigenstrapping.stats.compare_maps" title="eigenstrapping.stats.compare_maps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.compare_maps</span></code></a>(src, trg)</p></td>
-<td><p>Compares images <cite>src</cite> and <cite>trg</cite>.</p></td>
+<td><p>Correlates two brain maps and, given surrogates of the first, tests the correlation against them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.gpd_inference.html#eigenstrapping.stats.gpd_inference" title="eigenstrapping.stats.gpd_inference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.gpd_inference</span></code></a>(perms[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.compare_maps_both.html#eigenstrapping.stats.compare_maps_both" title="eigenstrapping.stats.compare_maps_both"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.compare_maps_both</span></code></a>(src, ...)</p></td>
+<td><p>Compares images <cite>src</cite> and <cite>trg</cite> using surrogates of each, and reports the larger of the two p-values.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.gpd_inference.html#eigenstrapping.stats.gpd_inference" title="eigenstrapping.stats.gpd_inference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.gpd_inference</span></code></a>(perms[, ...])</p></td>
 <td><p>Report the tail-estimated p-value for faster inference using a Generalized Pareto distribution.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.msle.html#eigenstrapping.stats.msle" title="eigenstrapping.stats.msle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.msle</span></code></a>(y_true, y_pred)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.msle.html#eigenstrapping.stats.msle" title="eigenstrapping.stats.msle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.msle</span></code></a>(y_true, y_pred)</p></td>
 <td><p>Compute the Mean Squared Logarithmic Error.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.joint_differential_entropy.html#eigenstrapping.stats.joint_differential_entropy" title="eigenstrapping.stats.joint_differential_entropy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.joint_differential_entropy</span></code></a>(x, y)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.joint_differential_entropy.html#eigenstrapping.stats.joint_differential_entropy" title="eigenstrapping.stats.joint_differential_entropy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.joint_differential_entropy</span></code></a>(x, y)</p></td>
 <td><p>Compute the joint differential entropy of x and y</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.conditional_entropy.html#eigenstrapping.stats.conditional_entropy" title="eigenstrapping.stats.conditional_entropy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.conditional_entropy</span></code></a>(x, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.conditional_entropy.html#eigenstrapping.stats.conditional_entropy" title="eigenstrapping.stats.conditional_entropy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.conditional_entropy</span></code></a>(x, ...)</p></td>
 <td><p>Calculates conditional entropy of an empirical array given a set of surrogates</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.kl.html#eigenstrapping.stats.kl" title="eigenstrapping.stats.kl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.kl</span></code></a>(x, array[, b, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.kl.html#eigenstrapping.stats.kl" title="eigenstrapping.stats.kl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.kl</span></code></a>(x, array[, b, ...])</p></td>
 <td><p>Computes KL divergence of surrs to empirical array</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.distance_correlation.html#eigenstrapping.stats.distance_correlation" title="eigenstrapping.stats.distance_correlation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.distance_correlation</span></code></a>(x, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.distance_correlation.html#eigenstrapping.stats.distance_correlation" title="eigenstrapping.stats.distance_correlation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.distance_correlation</span></code></a>(x, ...)</p></td>
 <td><p>Distance correlation between empirical and nulls.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.ks.html#eigenstrapping.stats.ks" title="eigenstrapping.stats.ks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.ks</span></code></a>(x, nulls[, flatten])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.ks.html#eigenstrapping.stats.ks" title="eigenstrapping.stats.ks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.ks</span></code></a>(x, nulls[, flatten])</p></td>
 <td><p>Measures difference in underlying distribution (or non-Gaussianity) of a surrogate dataset using the Kolmogorov-Smirnov test</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.spearmanr.html#eigenstrapping.stats.spearmanr" title="eigenstrapping.stats.spearmanr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.spearmanr</span></code></a>(X, Y)</p></td>
-<td><p>Multi-dimensional Spearman rank correlation between rows of <cite>X</cite> and <cite>Y</cite>.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.spearmanr.html#eigenstrapping.stats.spearmanr" title="eigenstrapping.stats.spearmanr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.spearmanr</span></code></a>(X, Y)</p></td>
+<td><p>Spearman rank correlation of every map in <cite>X</cite> with every map in <cite>Y</cite>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.pearsonr.html#eigenstrapping.stats.pearsonr" title="eigenstrapping.stats.pearsonr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.pearsonr</span></code></a>(X, Y[, ddof, ...])</p></td>
-<td><p>Multi-dimensional Pearson correlation between rows of <cite>X</cite> and <cite>Y</cite>.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.pearsonr.html#eigenstrapping.stats.pearsonr" title="eigenstrapping.stats.pearsonr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.pearsonr</span></code></a>(X, Y[, ddof, ...])</p></td>
+<td><p>Pearson correlation of every map in <cite>X</cite> with every map in <cite>Y</cite>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.pairwise_r.html#eigenstrapping.stats.pairwise_r" title="eigenstrapping.stats.pairwise_r"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.pairwise_r</span></code></a>(X[, ...])</p></td>
-<td><p>Compute pairwise Pearson correlations between rows of <cite>X</cite>.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.pairwise_r.html#eigenstrapping.stats.pairwise_r" title="eigenstrapping.stats.pairwise_r"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.pairwise_r</span></code></a>(X[, ...])</p></td>
+<td><p>Pearson correlation between all maps in <cite>X</cite>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.nonparp.html#eigenstrapping.stats.nonparp" title="eigenstrapping.stats.nonparp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.nonparp</span></code></a>(stat, dist)</p></td>
-<td><p>Compute two-sided non-parametric p-value.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.nonparp.html#eigenstrapping.stats.nonparp" title="eigenstrapping.stats.nonparp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.nonparp</span></code></a>(stat, dist)</p></td>
+<td><p>Two-sided p-value of <cite>stat</cite>, as the proportion of the null distribution <cite>dist</cite> that is further from zero.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.normalize.html#eigenstrapping.stats.normalize" title="eigenstrapping.stats.normalize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.normalize</span></code></a>(x)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.stats.normalize.html#eigenstrapping.stats.normalize" title="eigenstrapping.stats.normalize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.stats.normalize</span></code></a>(x)</p></td>
 <td><p>Normalize a vector to [0, 1] range.</p></td>
 </tr>
 </tbody>
@@ -386,13 +395,13 @@ modes to use to capture the empirical variogram.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.utils.is_string_like.html#eigenstrapping.utils.is_string_like" title="eigenstrapping.utils.is_string_like"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.utils.is_string_like</span></code></a>(obj)</p></td>
-<td><p>Check whether <cite>obj</cite> behaves like a string.</p></td>
+<td><p>Whether <cite>obj</cite> is a string, such as a filename</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.utils.parcify.html#eigenstrapping.utils.parcify" title="eigenstrapping.utils.parcify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.utils.parcify</span></code></a>(annotation[, drop])</p></td>
 <td><p>Returns an array of parcel labels for every vertex in the surface of <cite>annotation</cite></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.utils.get_schaefer.html#eigenstrapping.utils.get_schaefer" title="eigenstrapping.utils.get_schaefer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.utils.get_schaefer</span></code></a>([vers, ...])</p></td>
-<td><p>Returns CSchaefer 2018 atlases as dictionary</p></td>
+<td><p>Get the Schaefer 2018 atlas, and download it if it is not in <cite>data_dir</cite>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.utils.calc_parcellate.html#eigenstrapping.utils.calc_parcellate" title="eigenstrapping.utils.calc_parcellate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.utils.calc_parcellate</span></code></a>(parc, ...)</p></td>
 <td><p>Calculate parcellated data given (N,) parcellation for every vertex of shape (N,)</p></td>

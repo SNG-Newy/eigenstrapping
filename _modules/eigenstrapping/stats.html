@@ -7,12 +7,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.stats &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
@@ -81,62 +81,92 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parallel</span><span class="p">,</span> <span class="n">delayed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.spatial.distance</span><span class="w"> </span><span class="kn">import</span> <span class="n">correlation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">netneurotools</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neuromaps.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">compare_images</span>
 
 <div class="viewcode-block" id="compare_maps">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.compare_maps.html#eigenstrapping.stats.compare_maps">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compare_maps</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">trg</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">&#39;pearsonr&#39;</span><span class="p">,</span> <span class="n">ignore_zero</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nulls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                   <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">,</span> <span class="n">return_nulls</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Compares images `src` and `trg`. Wrapper for `neuromaps.compare_images()`</span>
-
-<span class="sd">    If `src` and `trg` represent data from multiple hemispheres the data are</span>
-<span class="sd">    concatenated across hemispheres prior to comparison</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_maps</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">trg</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">'pearsonr'</span><span class="p">,</span> <span class="n">ignore_zero</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nulls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                   <span class="n">nan_policy</span><span class="o">=</span><span class="s1">'omit'</span><span class="p">,</span> <span class="n">return_nulls</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Correlates two brain maps and, given surrogates of the first, tests the</span>
+<span class="sd">    correlation against them. Calls :func:`neuromaps.stats.compare_images` with</span>
+<span class="sd">    `nulls` transposed, so that surrogates from this package can be passed as</span>
+<span class="sd">    they are.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    src, trg : tuple or str or os.PathLike or img_like or array-like</span>
-<span class="sd">        Images (nib.Nifti1Image or nib.GiftiImage) or parcellated data</span>
-<span class="sd">        to be compared.</span>
-<span class="sd">    metric : {&#39;pearsonr&#39;, &#39;spearmanr&#39;, callable}, optional</span>
-<span class="sd">        Type of similarity metric to use to compare `src` and `trg` images. If</span>
-<span class="sd">        a callable function is provided it must accept two inputs and return a</span>
-<span class="sd">        single value (the similarity metric). Default: &#39;pearsonr&#39;</span>
+<span class="sd">    src, trg : array-like or image or filename, or tuple of these</span>
+<span class="sd">        The two maps. A tuple holds the left and right hemispheres, which are</span>
+<span class="sd">        analysed together.</span>
+<span class="sd">    metric : str or callable, optional</span>
+<span class="sd">        'pearsonr', 'spearmanr', or a function of two maps that returns one</span>
+<span class="sd">        number. Default 'pearsonr'</span>
 <span class="sd">    ignore_zero : bool, optional</span>
-<span class="sd">        Whether to perform comparisons ignoring all zero values in `src` and</span>
-<span class="sd">        `trg` data. Default: True</span>
-<span class="sd">    nulls : array_like, optional</span>
-<span class="sd">        Null data for `src` to use in generating a non-parametric p-value.</span>
-<span class="sd">        If not specified a parameteric p-value is generated. Default: None</span>
-<span class="sd">    nan_policy : {&#39;propagate&#39;, &#39;raise&#39;, &#39;omit&#39;}, optional</span>
-<span class="sd">        Defines how to handle when input contains nan. &#39;propagate&#39; propagates</span>
-<span class="sd">        the nan values to the callable metric (will return nan if the metric</span>
-<span class="sd">        is `spearmanr` `or pearsonr`), &#39;raise&#39; throws an error, &#39;omit&#39; performs</span>
-<span class="sd">        the calculations ignoring nan values. Default: &#39;omit&#39;</span>
+<span class="sd">        Leave out the vertices where either map is zero, such as those of the</span>
+<span class="sd">        medial wall. Default True</span>
+<span class="sd">    nulls : np.ndarray of shape (n_surrogates, n_vertices)</span>
+<span class="sd">        Surrogates of `src`</span>
+<span class="sd">    nan_policy : str, optional</span>
+<span class="sd">        What to do with vertices where either map is NaN: leave them out</span>
+<span class="sd">        ('omit'), raise an error ('raise') or use them ('propagate').</span>
+<span class="sd">        Default 'omit'</span>
 <span class="sd">    return_nulls : bool, optional</span>
-<span class="sd">        Whether to return the null distribution of comparisons. Can only be set</span>
-<span class="sd">        to `True` if `nulls` is not None. Default: False</span>
+<span class="sd">        Also return the correlations of the surrogates. Default False</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    similarity : float</span>
-<span class="sd">         Comparison metric between `src` and `trg`</span>
+<span class="sd">        Value of `metric` for the two maps</span>
 <span class="sd">    pvalue : float</span>
-<span class="sd">        The p-value of `similarity`, if `nulls` is not None</span>
-<span class="sd">    nulls : (n_perm, ) array_like</span>
-<span class="sd">        Null distribution of similarity metrics. Only returned if</span>
-<span class="sd">        `return_nulls` is True.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        P-value from the surrogates</span>
+<span class="sd">    nulls : np.ndarray of shape (n_surrogates,)</span>
+<span class="sd">        Value of `metric` for each surrogate, if `return_nulls` is True</span>
+<span class="sd">    """</span>
     
     <span class="k">return</span> <span class="n">compare_images</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">trg</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="n">metric</span><span class="p">,</span> <span class="n">ignore_zero</span><span class="o">=</span><span class="n">ignore_zero</span><span class="p">,</span> 
                     <span class="n">nulls</span><span class="o">=</span><span class="n">nulls</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="n">nan_policy</span><span class="p">,</span> <span class="n">return_nulls</span><span class="o">=</span><span class="n">return_nulls</span><span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="compare_maps_both">
+<a class="viewcode-back" href="../../generated/eigenstrapping.stats.compare_maps_both.html#eigenstrapping.stats.compare_maps_both">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_maps_both</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">trg</span><span class="p">,</span> <span class="n">src_nulls</span><span class="p">,</span> <span class="n">trg_nulls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Compares images `src` and `trg` using surrogates of each, and reports the</span>
+<span class="sd">    larger of the two p-values.</span>
+
+<span class="sd">    If the maps are independent, the larger p-value controls the false positive</span>
+<span class="sd">    rate when the surrogates of *either* map are valid; it is not necessary to</span>
+<span class="sd">    know which. The surrogates of `src` and `trg` may come from different null</span>
+<span class="sd">    models. It gives no protection if both sets of surrogates are invalid.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    src, trg : tuple or str or os.PathLike or img_like or array-like</span>
+<span class="sd">        Images or parcellated data to be compared</span>
+<span class="sd">    src_nulls, trg_nulls : array_like</span>
+<span class="sd">        Null data for `src` and for `trg`</span>
+<span class="sd">    kwargs</span>
+<span class="sd">        Passed to :func:`compare_maps`, except `nulls` and `return_nulls`</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    similarity : float</span>
+<span class="sd">        Value of `metric` for the two maps</span>
+<span class="sd">    pvalue : float</span>
+<span class="sd">        The larger of the two p-values</span>
+<span class="sd">    pvalues : tuple of float</span>
+<span class="sd">        P-values from `src_nulls` and from `trg_nulls`</span>
+<span class="sd">    """</span>
+    <span class="n">similarity</span><span class="p">,</span> <span class="n">p_src</span> <span class="o">=</span> <span class="n">compare_maps</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">trg</span><span class="p">,</span> <span class="n">nulls</span><span class="o">=</span><span class="n">src_nulls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">p_trg</span> <span class="o">=</span> <span class="n">compare_maps</span><span class="p">(</span><span class="n">trg</span><span class="p">,</span> <span class="n">src</span><span class="p">,</span> <span class="n">nulls</span><span class="o">=</span><span class="n">trg_nulls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">similarity</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">p_src</span><span class="p">,</span> <span class="n">p_trg</span><span class="p">),</span> <span class="p">(</span><span class="n">p_src</span><span class="p">,</span> <span class="n">p_trg</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="gpd_inference">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.gpd_inference.html#eigenstrapping.stats.gpd_inference">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gpd_inference</span><span class="p">(</span><span class="n">perms</span><span class="p">,</span> <span class="n">stat</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span> <span class="n">per</span><span class="o">=</span><span class="mf">0.10</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Report the tail-estimated p-value for faster inference using a</span>
 <span class="sd">    Generalized Pareto distribution.</span>
 
@@ -156,9 +186,9 @@
 <span class="sd">    float</span>
 <span class="sd">        Estimated p-value</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">per</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">per</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Percentage of correlation values to keep from null distribution must be between 0 and 1&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Percentage of correlation values to keep from null distribution must be between 0 and 1"</span><span class="p">)</span>
     
     <span class="c1"># Extract the tail values above the (1 - per) quantile threshold</span>
     <span class="n">threshold</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">perms</span><span class="p">,</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">per</span><span class="p">)</span>
@@ -175,12 +205,12 @@
 <div class="viewcode-block" id="msle">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.msle.html#eigenstrapping.stats.msle">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">msle</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the Mean Squared Logarithmic Error.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Compute the Mean Squared Logarithmic Error."""</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="n">y_pred</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span></div>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">fdr_bh</span><span class="p">(</span><span class="n">pvals</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the Benjamini-Hochberg procedure for false discovery rate correction&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Compute the Benjamini-Hochberg procedure for false discovery rate correction"""</span>
     <span class="n">ranked_pvals</span> <span class="o">=</span> <span class="n">sstats</span><span class="o">.</span><span class="n">rankdata</span><span class="p">(</span><span class="n">pvals</span><span class="p">)</span>
     <span class="n">fdr</span> <span class="o">=</span> <span class="n">pvals</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">pvals</span><span class="p">)</span> <span class="o">/</span> <span class="n">ranked_pvals</span>
     <span class="n">fdr</span><span class="p">[</span><span class="n">fdr</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
@@ -190,11 +220,11 @@
 <div class="viewcode-block" id="joint_differential_entropy">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.joint_differential_entropy.html#eigenstrapping.stats.joint_differential_entropy">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">joint_differential_entropy</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; Compute the joint differential entropy of x and y &quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">""" Compute the joint differential entropy of x and y """</span>
     <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">])</span><span class="o">.</span><span class="n">T</span>
     
     <span class="c1"># estimate using KDE</span>
-    <span class="n">kde</span> <span class="o">=</span> <span class="n">KernelDensity</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="s2">&quot;gaussian&quot;</span><span class="p">,</span> <span class="n">bandwidth</span><span class="o">=</span><span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="n">kde</span> <span class="o">=</span> <span class="n">KernelDensity</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="s2">"gaussian"</span><span class="p">,</span> <span class="n">bandwidth</span><span class="o">=</span><span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
     
     <span class="c1"># evaluate density at data</span>
     <span class="n">log_density</span> <span class="o">=</span> <span class="n">kde</span><span class="o">.</span><span class="n">score_samples</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
@@ -206,7 +236,7 @@
 <div class="viewcode-block" id="conditional_entropy">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.conditional_entropy.html#eigenstrapping.stats.conditional_entropy">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">conditional_entropy</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; Calculates conditional entropy of an empirical array given a set of surrogates &quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">""" Calculates conditional entropy of an empirical array given a set of surrogates """</span>
     <span class="n">ent_x</span> <span class="o">=</span> <span class="n">sstats</span><span class="o">.</span><span class="n">differential_entropy</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="n">conds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">row_stack</span><span class="p">(</span>
         <span class="n">Parallel</span><span class="p">(</span><span class="n">n_jobs</span><span class="o">=</span><span class="n">n_jobs</span><span class="p">)(</span>
@@ -227,8 +257,8 @@
         
 <div class="viewcode-block" id="kl">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.kl.html#eigenstrapping.stats.kl">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">kl</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">kernel</span><span class="o">=</span><span class="s1">&#39;gaussian&#39;</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; Computes KL divergence of surrs to empirical array &quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">kl</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">kernel</span><span class="o">=</span><span class="s1">'gaussian'</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Computes KL divergence of surrs to empirical array """</span>
     <span class="c1"># estimate using KDE</span>
     <span class="n">pdf_x</span> <span class="o">=</span> <span class="n">_kde</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">kernel</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
     
@@ -262,9 +292,9 @@
 <div class="viewcode-block" id="normalize">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.normalize.html#eigenstrapping.stats.normalize">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">normalize</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Normalize a vector to [0, 1] range.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">min_val</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="n">max_val</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">min_val</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">max_val</span> <span class="o">-</span> <span class="n">min_val</span><span class="p">)</span></div>
@@ -273,9 +303,9 @@
 <div class="viewcode-block" id="distance_correlation">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.distance_correlation.html#eigenstrapping.stats.distance_correlation">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">distance_correlation</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">nulls</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; </span>
+<span class="w">    </span><span class="sd">""" </span>
 <span class="sd">    Distance correlation between empirical and nulls.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="c1"># main loop over nulls</span>
     <span class="n">Is</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nulls</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
@@ -295,10 +325,10 @@
 <div class="viewcode-block" id="ks">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.ks.html#eigenstrapping.stats.ks">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">ks</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">nulls</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Measures difference in underlying distribution (or non-Gaussianity) of a </span>
 <span class="sd">    surrogate dataset using the Kolmogorov-Smirnov test</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">ks_nulls</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nulls</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="n">y</span> <span class="o">=</span> <span class="n">nulls</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
@@ -310,177 +340,148 @@
     
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ks_nulls</span><span class="p">)</span></div>
 
-<span class="w">    </span>
-<span class="sd">&quot;&quot;&quot; Functions for performing statistical inference using surrogate maps. &quot;&quot;&quot;</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">rankdata</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_rows</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Make both inputs 2-D and check that their rows have the same length """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">'both inputs must be numpy arrays'</span><span class="p">)</span>
+    <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'rows of the inputs differ in length: </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1"> and </span><span class="si">{</span><span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="n">X</span><span class="p">,</span> <span class="n">Y</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;spearmanr&#39;</span><span class="p">,</span> <span class="s1">&#39;pearsonr&#39;</span><span class="p">,</span> <span class="s1">&#39;pairwise_r&#39;</span><span class="p">,</span> <span class="s1">&#39;nonparp&#39;</span><span class="p">]</span>
+<div class="viewcode-block" id="pearsonr">
+<a class="viewcode-back" href="../../generated/eigenstrapping.stats.pearsonr.html#eigenstrapping.stats.pearsonr">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pearsonr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">'omit'</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Pearson correlation of every map in `X` with every map in `Y`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    X, Y : np.ndarray of shape (n_vertices,) or (n_maps, n_vertices)</span>
+<span class="sd">        Maps to correlate, one per row</span>
+<span class="sd">    ddof : int, optional</span>
+<span class="sd">        Has no effect, since it cancels in a correlation</span>
+<span class="sd">    nan_policy : {'omit', 'raise', 'propagate'}, optional</span>
+<span class="sd">        For each pair of maps, leave out the vertices where either is NaN,</span>
+<span class="sd">        raise an error, or return NaN. Default 'omit'</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    np.ndarray of shape (n_maps in `X`, n_maps in `Y`)</span>
+<span class="sd">        Correlation coefficients</span>
+
+<span class="sd">    """</span>
+    <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">_as_rows</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">nan_policy</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'omit'</span><span class="p">,</span> <span class="s1">'raise'</span><span class="p">,</span> <span class="s1">'propagate'</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`nan_policy` must be 'omit', 'raise' or 'propagate', not </span><span class="si">{</span><span class="n">nan_policy</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    
+    <span class="n">missing</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">missing</span> <span class="ow">and</span> <span class="n">nan_policy</span> <span class="o">==</span> <span class="s1">'raise'</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'the maps contain NaNs'</span><span class="p">)</span>
+    
+    <span class="k">if</span> <span class="n">missing</span> <span class="ow">and</span> <span class="n">nan_policy</span> <span class="o">==</span> <span class="s1">'omit'</span><span class="p">:</span>
+        <span class="n">use_x</span><span class="p">,</span> <span class="n">use_y</span> <span class="o">=</span> <span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">X</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">Y</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="c1"># centring first limits rounding error in the sums below</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">X</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">Y</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmean</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="c1"># each sum is over the vertices that a pair of maps has in common</span>
+        <span class="n">size</span><span class="p">,</span> <span class="n">sum_x</span><span class="p">,</span> <span class="n">sum_y</span> <span class="o">=</span> <span class="n">use_x</span> <span class="o">@</span> <span class="n">use_y</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">X</span> <span class="o">@</span> <span class="n">use_y</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">use_x</span> <span class="o">@</span> <span class="n">Y</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">cov</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="n">Y</span><span class="o">.</span><span class="n">T</span> <span class="o">-</span> <span class="n">sum_x</span> <span class="o">*</span> <span class="n">sum_y</span> <span class="o">/</span> <span class="n">size</span>
+        <span class="n">var_x</span> <span class="o">=</span> <span class="n">X</span><span class="o">**</span><span class="mi">2</span> <span class="o">@</span> <span class="n">use_y</span><span class="o">.</span><span class="n">T</span> <span class="o">-</span> <span class="n">sum_x</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">size</span>
+        <span class="n">var_y</span> <span class="o">=</span> <span class="n">use_x</span> <span class="o">@</span> <span class="p">(</span><span class="n">Y</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">-</span> <span class="n">sum_y</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">size</span>
+        <span class="k">return</span> <span class="n">cov</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">var_x</span> <span class="o">*</span> <span class="n">var_y</span><span class="p">)</span>
+    
+    <span class="n">X</span> <span class="o">=</span> <span class="n">X</span> <span class="o">-</span> <span class="n">X</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">Y</span> <span class="o">=</span> <span class="n">Y</span> <span class="o">-</span> <span class="n">Y</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">Y</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="spearmanr">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.spearmanr.html#eigenstrapping.stats.spearmanr">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">spearmanr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Multi-dimensional Spearman rank correlation between rows of `X` and `Y`.</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Spearman rank correlation of every map in `X` with every map in `Y`.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    X : (N,P) np.ndarray</span>
-<span class="sd">    Y : (M,P) np.ndarray</span>
+<span class="sd">    X, Y : np.ndarray of shape (n_vertices,) or (n_maps, n_vertices)</span>
+<span class="sd">        Maps to correlate, one per row</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    (N,M) np.ndarray</span>
+<span class="sd">    np.ndarray of shape (n_maps in `X`, n_maps in `Y`)</span>
+<span class="sd">        Correlation coefficients</span>
 
-<span class="sd">    Raises</span>
-<span class="sd">    ------</span>
-<span class="sd">    TypeError : `X` or `Y` is not array_like</span>
-<span class="sd">    ValueError : `X` and `Y` are not same size along second axis</span>
-
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">&#39;X and Y must be numpy arrays&#39;</span><span class="p">)</span>
-
-    <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">X</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">Y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">Y</span> <span class="o">=</span> <span class="n">Y</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">n</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;X and Y must be same size along axis=1&#39;</span><span class="p">)</span>
-
-    <span class="k">return</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">rankdata</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">rankdata</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span></div>
-
-
-
-<div class="viewcode-block" id="pearsonr">
-<a class="viewcode-back" href="../../generated/eigenstrapping.stats.pearsonr.html#eigenstrapping.stats.pearsonr">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">pearsonr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Multi-dimensional Pearson correlation between rows of `X` and `Y`.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    X : (N,P) np.ndarray</span>
-<span class="sd">    Y : (M,P) np.ndarray</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    (N,M) np.ndarray</span>
-
-<span class="sd">    Raises</span>
-<span class="sd">    ------</span>
-<span class="sd">    TypeError : `X` or `Y` is not array_like</span>
-<span class="sd">    ValueError : `X` and `Y` are not same size along second axis</span>
-
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">&#39;X and Y must be numpy arrays&#39;</span><span class="p">)</span>
-
-    <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">X</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">Y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">Y</span> <span class="o">=</span> <span class="n">Y</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">n</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">n</span> <span class="o">!=</span> <span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;X and Y must be same size along axis=1&#39;</span><span class="p">)</span>
-
-    <span class="k">if</span> <span class="n">nan_policy</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;propagate&#39;</span><span class="p">,</span> <span class="s1">&#39;raise&#39;</span><span class="p">,</span> <span class="s1">&#39;omit&#39;</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Value for nan_policy &quot;</span><span class="si">{</span><span class="n">nan_policy</span><span class="si">}</span><span class="s1">&quot; not allowed&#39;</span><span class="p">)</span>
-
-    <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="n">Y</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">Y</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">if</span> <span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
-        <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_arrays</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">)</span>
-
-    <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logical_or</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">Y</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">nan_policy</span> <span class="o">==</span> <span class="s1">&#39;raise&#39;</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">mask</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Input cannot contain NaN when nan_policy is &quot;omit&quot;&#39;</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">nan_policy</span> <span class="o">==</span> <span class="s1">&#39;omit&#39;</span><span class="p">:</span>
-        <span class="c1"># avoid making copies of the data, if possible</span>
-        <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ma</span><span class="o">.</span><span class="n">masked_array</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">fill_value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
-        <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ma</span><span class="o">.</span><span class="n">masked_array</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">fill_value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
-
-    <span class="n">mu_x</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">mu_y</span> <span class="o">=</span> <span class="n">Y</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-
-    <span class="n">s_x</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">s_y</span> <span class="o">=</span> <span class="n">Y</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">-</span> <span class="n">n</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span>
-        <span class="n">mu_x</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">mu_y</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:])</span>
-    <span class="k">return</span> <span class="n">cov</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">s_x</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">s_y</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:])</span></div>
+<span class="sd">    """</span>
+    <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">_as_rows</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">sstats</span><span class="o">.</span><span class="n">rankdata</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">sstats</span><span class="o">.</span><span class="n">rankdata</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="pairwise_r">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.pairwise_r.html#eigenstrapping.stats.pairwise_r">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">pairwise_r</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Compute pairwise Pearson correlations between rows of `X`.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">pairwise_r</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">flatten</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">'omit'</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Pearson correlation between all maps in `X`.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    X : (N,M) np.ndarray</span>
-<span class="sd">    flatten : bool, default False</span>
-<span class="sd">        If True, return flattened upper triangular elements of corr. matrix</span>
+<span class="sd">    X : np.ndarray of shape (n_maps, n_vertices) or (n,)</span>
+<span class="sd">        Maps to correlate, one per row. If `X` has one dimension, element</span>
+<span class="sd">        (i, j) of the output is instead the correlation of `X` with itself</span>
+<span class="sd">        shifted circularly by j - i.</span>
+<span class="sd">    flatten : bool, optional</span>
+<span class="sd">        Return the elements above the diagonal as a vector. Applies only to</span>
+<span class="sd">        2-D input. Default False</span>
+<span class="sd">    nan_policy : str, optional</span>
+<span class="sd">        See :func:`pearsonr`. Default 'omit'</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    (N*(N-1)/2,) or (N,N) np.ndarray</span>
-<span class="sd">        Pearson correlation coefficients</span>
+<span class="sd">    np.ndarray of shape (n_maps, n_maps) or (n_maps * (n_maps - 1) / 2,)</span>
+<span class="sd">        Correlation coefficients</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-        <span class="n">correlation_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+        <span class="n">shifted</span> <span class="o">=</span> <span class="n">X</span><span class="p">[(</span><span class="n">index</span> <span class="o">-</span> <span class="n">index</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">%</span> <span class="n">n</span><span class="p">]</span>
+        <span class="n">by_shift</span> <span class="o">=</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">shifted</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="n">nan_policy</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">by_shift</span><span class="p">[(</span><span class="n">index</span> <span class="o">-</span> <span class="n">index</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">%</span> <span class="n">n</span><span class="p">]</span>
     
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-                <span class="n">shift</span> <span class="o">=</span> <span class="n">j</span> <span class="o">-</span> <span class="n">i</span>
-                <span class="c1"># Shift to the right</span>
-                <span class="n">shifted_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">shift</span><span class="p">)</span>
-                <span class="n">original_x</span> <span class="o">=</span> <span class="n">X</span>
+    <span class="n">corr</span> <span class="o">=</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="n">nan_policy</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">flatten</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">corr</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">triu_indices</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)]</span>
     
-                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">original_x</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">shifted_x</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-                    <span class="n">correlation</span> <span class="o">=</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">original_x</span><span class="p">,</span> <span class="n">shifted_x</span><span class="p">)</span>
-                    <span class="n">correlation_matrix</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">correlation</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    
-        <span class="k">return</span> <span class="n">correlation_matrix</span>
-    
-    <span class="n">rp</span> <span class="o">=</span> <span class="n">pearsonr</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">nan_policy</span><span class="o">=</span><span class="s1">&#39;omit&#39;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">flatten</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">rp</span>
-    <span class="n">triu_inds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu_indices_from</span><span class="p">(</span><span class="n">rp</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">rp</span><span class="p">[</span><span class="n">triu_inds</span><span class="p">]</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span></div>
-
+    <span class="k">return</span> <span class="n">corr</span></div>
 
 
 <div class="viewcode-block" id="nonparp">
 <a class="viewcode-back" href="../../generated/eigenstrapping.stats.nonparp.html#eigenstrapping.stats.nonparp">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">nonparp</span><span class="p">(</span><span class="n">stat</span><span class="p">,</span> <span class="n">dist</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Compute two-sided non-parametric p-value.</span>
-
-<span class="sd">    Compute the fraction of elements in `dist` which are more extreme than</span>
-<span class="sd">    `stat`.</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Two-sided p-value of `stat`, as the proportion of the null distribution</span>
+<span class="sd">    `dist` that is further from zero.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    stat : float</span>
-<span class="sd">        Test statistic</span>
-<span class="sd">    dist : (N,) np.ndarray</span>
-<span class="sd">        Null distribution for test statistic</span>
+<span class="sd">        Observed statistic</span>
+<span class="sd">    dist : np.ndarray of shape (n_surrogates,)</span>
+<span class="sd">        Statistic of each surrogate</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    float</span>
-<span class="sd">        Fraction of elements in `dist` which are more extreme than `stat`</span>
+<span class="sd">        P-value. This is zero if no surrogate exceeds `stat`</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">dist</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dist</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">abs</span><span class="p">(</span><span class="n">stat</span><span class="p">))</span> <span class="o">/</span> <span class="n">n</span></div>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dist</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">stat</span><span class="p">))</span></div>
 
 </pre></div>
 

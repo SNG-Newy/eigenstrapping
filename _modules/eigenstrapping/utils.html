@@ -7,12 +7,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.utils &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
@@ -78,95 +78,143 @@
   <h1>Source code for eigenstrapping.utils</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">netneurotools</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span> <span class="k">as</span> <span class="n">nndata</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os.path</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">op</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nilearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">image</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">tarfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrderedDict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrderedDict</span><span class="p">,</span> <span class="n">namedtuple</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 <span class="sd">Utility functions (C) Systems Neuroscience Newcastle &amp;</span>
 <span class="sd">Nikitas C. Koussis 2023</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="n">DROP</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># regions that should always be dropped from analyses</span>
-    <span class="s1">&#39;lh_unknown&#39;</span><span class="p">,</span> <span class="s1">&#39;rh_unknown&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;lh_corpuscallosum&#39;</span><span class="p">,</span> <span class="s1">&#39;rh_corpuscallosum&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;lh_Background+FreeSurfer_Defined_Medial_Wall&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;rh_Background+FreeSurfer_Defined_Medial_Wall&#39;</span><span class="p">,</span>
+    <span class="s1">'lh_unknown'</span><span class="p">,</span> <span class="s1">'rh_unknown'</span><span class="p">,</span>
+    <span class="s1">'lh_corpuscallosum'</span><span class="p">,</span> <span class="s1">'rh_corpuscallosum'</span><span class="p">,</span>
+    <span class="s1">'lh_Background+FreeSurfer_Defined_Medial_Wall'</span><span class="p">,</span>
+    <span class="s1">'rh_Background+FreeSurfer_Defined_Medial_Wall'</span><span class="p">,</span>
 <span class="p">]</span>
 
-<span class="n">_ANNOT_DT</span> <span class="o">=</span> <span class="s2">&quot;&gt;i4&quot;</span>
-<span class="sd">&quot;&quot;&quot;Data type for Freesurfer `.annot` files.</span>
+<span class="c1"># OSF file ID and MD5 checksum of the atlas on each surface</span>
+<span class="n">SCHAEFER_ARCHIVES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">'fsaverage'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'5dbc8d7dcfc96c000dc3581c'</span><span class="p">,</span> <span class="s1">'74dfe4237efaccabf057897c49e8af94'</span><span class="p">),</span>
+    <span class="s1">'fsaverage5'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'5dbc8d7daf84c3000eebffb2'</span><span class="p">,</span> <span class="s1">'45a8c784f1979eb33a119bdab912a51f'</span><span class="p">),</span>
+    <span class="s1">'fsaverage6'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'5dbc8d7bcfc96c000ec6dca2'</span><span class="p">,</span> <span class="s1">'8738daccab4648c3e891a1c8d3a9ec1f'</span><span class="p">),</span>
+    <span class="s1">'fslr32k'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'5e3086e4af75930094bdd507'</span><span class="p">,</span> <span class="s1">'d8378f33107ed5d98c27e8070ebb5aa2'</span><span class="p">),</span>
+<span class="p">}</span>
+
+<span class="n">Hemispheres</span> <span class="o">=</span> <span class="n">namedtuple</span><span class="p">(</span><span class="s1">'Hemispheres'</span><span class="p">,</span> <span class="p">(</span><span class="s1">'lh'</span><span class="p">,</span> <span class="s1">'rh'</span><span class="p">))</span>
+
+<span class="n">_ANNOT_DT</span> <span class="o">=</span> <span class="s2">"&gt;i4"</span>
+<span class="sd">"""Data type for Freesurfer `.annot` files.</span>
 
 <span class="sd">Used by :func:`read_annot` and :func:`write_annot`.  All data (apart from</span>
 <span class="sd">strings) in an `.annot` file is stored as big-endian int32.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="c1"># Disable</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">blockPrint</span><span class="p">():</span>
-    <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">devnull</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">devnull</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span>
     
 <span class="c1"># Restore</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">enablePrint</span><span class="p">():</span>
     <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">__stdout__</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_suppress</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s1">&#39;True&#39;</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_suppress</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s1">'True'</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="n">shell</span><span class="p">,</span>
                            <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
                            <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">STDOUT</span><span class="p">)</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_print</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s1">&#39;True&#39;</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_print</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s1">'True'</span><span class="p">):</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">check_output</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="n">shell</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">output</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
 
 <div class="viewcode-block" id="is_string_like">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.is_string_like.html#eigenstrapping.utils.is_string_like">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_string_like</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; Check whether `obj` behaves like a string. &quot;&quot;&quot;</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">obj</span> <span class="o">+</span> <span class="s1">&#39;&#39;</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="kc">True</span></div>
+<span class="w">    </span><span class="sd">""" Whether `obj` is a string, such as a filename """</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="get_schaefer">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.get_schaefer.html#eigenstrapping.utils.get_schaefer">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_schaefer</span><span class="p">(</span><span class="n">vers</span><span class="o">=</span><span class="s1">&#39;fsaverage5&#39;</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">networks</span><span class="o">=</span><span class="s1">&#39;7&#39;</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="mi">400</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Returns CSchaefer 2018 atlases as dictionary</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_schaefer</span><span class="p">(</span><span class="n">vers</span><span class="o">=</span><span class="s1">'fsaverage5'</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">networks</span><span class="o">=</span><span class="s1">'7'</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="mi">400</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Get the Schaefer 2018 atlas, and download it if it is not in `data_dir`.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    vers : str, optional</span>
-<span class="sd">        Which version of the atlases to get. Default: &#39;fsaverage5&#39;</span>
-<span class="sd">    data_dir : str or os.PathLike, optional</span>
-<span class="sd">        Data directory where downloaded atlases should be stored. If not</span>
-<span class="sd">        specified will default to $NNT_DATA or ~/nnt-data</span>
-<span class="sd">    networks : {&#39;7&#39;, &#39;17&#39;}, optional</span>
-<span class="sd">        Which networks to get for Schaefer 2018 atlas. Default: &#39;7&#39;</span>
+<span class="sd">    vers : {'fsaverage', 'fsaverage5', 'fsaverage6', 'fslr32k'}, optional</span>
+<span class="sd">        Surface that the atlas is on. Default 'fsaverage5'</span>
+<span class="sd">    data_dir : str, optional</span>
+<span class="sd">        Folder for downloaded files. Default is the one named by the environment</span>
+<span class="sd">        variable NNT_DATA or, without that, ``~/nnt-data``. Atlases that</span>
+<span class="sd">        `netneurotools` downloaded there are used again.</span>
+<span class="sd">    networks : {'7', '17'}, optional</span>
+<span class="sd">        Number of networks that the parcels are assigned to. Default '7'</span>
+<span class="sd">    scale : int, optional</span>
+<span class="sd">        Number of parcels, a multiple of 100 up to 1000. Default 400</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    list of filenames</span>
-<span class="sd">        Filenames where left [0] and right [1] hemisphere labels are kept</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">schaefer</span> <span class="o">=</span> <span class="n">nndata</span><span class="o">.</span><span class="n">fetch_schaefer2018</span><span class="p">(</span><span class="n">vers</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">)</span>
-    <span class="n">schaefer</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">schaefer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">schaefer</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
-                <span class="k">if</span> <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">scale</span><span class="si">}</span><span class="s1">Parcels7Networks&#39;</span> <span class="ow">in</span> <span class="n">k</span><span class="p">}</span>
+<span class="sd">    tuple of str or str</span>
+<span class="sd">        Annotation files of the left and right hemispheres, as `lh` and `rh`. For</span>
+<span class="sd">        'fslr32k' there is one file for both.</span>
 
-    <span class="k">return</span> <span class="n">schaefer</span><span class="p">[</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">scale</span><span class="si">}</span><span class="s1">Parcels7Networks&#39;</span><span class="p">]</span></div>
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    Schaefer, A., Kong, R., Gordon, E. M., Laumann, T. O., Zuo, X. N., Holmes,</span>
+<span class="sd">    A. J., Eickhoff, S. B., &amp; Yeo, B. T. T. (2018). Local-global parcellation of</span>
+<span class="sd">    the human cerebral cortex from intrinsic functional connectivity MRI.</span>
+<span class="sd">    Cerebral Cortex, 28(9), 3095-3114.</span>
+
+<span class="sd">    """</span>
+    <span class="c1"># utils is imported by the modules that datasets needs</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.datasets.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_download</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.datasets.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">_file_url</span>
+    
+    <span class="k">if</span> <span class="n">vers</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SCHAEFER_ARCHIVES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'`vers` must be one of </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">SCHAEFER_ARCHIVES</span><span class="p">)</span><span class="si">}</span><span class="s1">, not </span><span class="si">{</span><span class="n">vers</span><span class="si">!r}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">networks</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'7'</span><span class="p">,</span> <span class="s1">'17'</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`networks` must be '7' or '17', not </span><span class="si">{</span><span class="n">networks</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">scale</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">1001</span><span class="p">,</span> <span class="mi">100</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'`scale` must be a multiple of 100 from 100 to 1000, not </span><span class="si">{</span><span class="n">scale</span><span class="si">!r}</span><span class="s1">'</span><span class="p">)</span>
+    
+    <span class="k">if</span> <span class="n">data_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">data_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">'NNT_DATA'</span><span class="p">,</span> <span class="s1">'~/nnt-data'</span><span class="p">)</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="o">/</span> <span class="s1">'atl-schaefer2018'</span> <span class="o">/</span> <span class="n">vers</span>
+    
+    <span class="n">hemis</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="p">([</span><span class="s1">'LR'</span><span class="p">],</span> <span class="s1">'dlabel.nii'</span><span class="p">)</span> <span class="k">if</span> <span class="n">vers</span> <span class="o">==</span> <span class="s1">'fslr32k'</span> <span class="k">else</span> <span class="p">([</span><span class="s1">'L'</span><span class="p">,</span> <span class="s1">'R'</span><span class="p">],</span> <span class="s1">'annot'</span><span class="p">)</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">folder</span> <span class="o">/</span> <span class="p">(</span><span class="sa">f</span><span class="s1">'atl-Schaefer2018_space-</span><span class="si">{</span><span class="n">vers</span><span class="si">}</span><span class="s1">_hemi-</span><span class="si">{</span><span class="n">hemi</span><span class="si">}</span><span class="s1">_'</span>
+                       <span class="sa">f</span><span class="s1">'desc-</span><span class="si">{</span><span class="n">scale</span><span class="si">}</span><span class="s1">Parcels</span><span class="si">{</span><span class="n">networks</span><span class="si">}</span><span class="s1">Networks_deterministic.</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+             <span class="k">for</span> <span class="n">hemi</span> <span class="ow">in</span> <span class="n">hemis</span><span class="p">]</span>
+    
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">file</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">files</span><span class="p">):</span>
+        <span class="n">file_id</span><span class="p">,</span> <span class="n">checksum</span> <span class="o">=</span> <span class="n">SCHAEFER_ARCHIVES</span><span class="p">[</span><span class="n">vers</span><span class="p">]</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="s1">'atl-schaefer2018.tar.gz'</span>
+        <span class="n">_download</span><span class="p">({</span><span class="s1">'url'</span><span class="p">:</span> <span class="n">_file_url</span><span class="p">([</span><span class="s1">'mb37e'</span><span class="p">,</span> <span class="s1">'osfstorage'</span><span class="p">,</span> <span class="n">file_id</span><span class="p">]),</span> <span class="s1">'checksum'</span><span class="p">:</span> <span class="n">checksum</span><span class="p">},</span>
+                  <span class="n">archive</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">tarfile</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="k">as</span> <span class="n">tar</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">tar</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">member</span><span class="o">.</span><span class="n">isfile</span><span class="p">():</span>
+                    <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="n">Path</span><span class="p">(</span><span class="n">member</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">tar</span><span class="o">.</span><span class="n">extractfile</span><span class="p">(</span><span class="n">member</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
+        <span class="n">archive</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+    
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">)</span> <span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">files</span><span class="p">]</span>
+    
+    <span class="k">return</span> <span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">files</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">Hemispheres</span><span class="p">(</span><span class="o">*</span><span class="n">files</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="parcify">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.parcify.html#eigenstrapping.utils.parcify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parcify</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Returns an array of parcel labels for every vertex in the surface</span>
 <span class="sd">    of `annotation`</span>
 
@@ -182,7 +230,7 @@
 <span class="sd">    parc : np.ndarray of shape (N,)</span>
 <span class="sd">        Parcel labels for every vertex</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="n">labels</span><span class="p">,</span> <span class="n">ctab</span><span class="p">,</span> <span class="n">names</span> <span class="o">=</span> <span class="n">read_annot</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
     <span class="n">parc</span> <span class="o">=</span> <span class="n">labels</span>
@@ -196,11 +244,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_get_eigengroups</span><span class="p">(</span><span class="n">eigs</span><span class="p">,</span> <span class="n">suppress_message</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Helper function to find eigengroups</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">suppress_message</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION TO WORK&quot;</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"IMPORTANT: EIGENMODES MUST BE TRUNCATED AT FIRST NON-ZERO MODE FOR THIS FUNCTION TO WORK"</span><span class="p">)</span>
     <span class="n">lam</span> <span class="o">=</span> <span class="n">eigs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="c1"># number of eigenmodes, accounting for discarded non-zero mode</span>
     <span class="n">l</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">((</span><span class="n">lam</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">/</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>    
     <span class="c1"># Handle cases where lam is from 4 to 7</span>
@@ -209,7 +257,7 @@
     <span class="k">elif</span> <span class="mi">4</span> <span class="o">&lt;=</span> <span class="n">lam</span> <span class="o">&lt;</span> <span class="mi">8</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">lam</span><span class="p">)]</span>
     <span class="k">elif</span> <span class="n">lam</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Number of modes to resample cannot be less than 3&#39;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Number of modes to resample cannot be less than 3'</span><span class="p">)</span>
     
     <span class="n">groups</span> <span class="o">=</span> <span class="p">[]</span><span class="c1">#[np.array([0])]</span>
     <span class="n">ii</span> <span class="o">=</span> <span class="mi">0</span>
@@ -226,7 +274,7 @@
 <div class="viewcode-block" id="reconstruct_data">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.reconstruct_data.html#eigenstrapping.utils.reconstruct_data">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">reconstruct_data</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Reconstruct a dataset of `n_vertices` given a set of eigenmodes and coeffs</span>
 <span class="sd">    conditioned on data using ordinary least squares (OLS)</span>
 
@@ -244,7 +292,7 @@
 <span class="sd">    new_data : np.ndarray of (n_vertices,)</span>
 <span class="sd">        Reconstructed data</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="n">coeffs</span> <span class="o">=</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
     
@@ -255,8 +303,8 @@
     
 <div class="viewcode-block" id="eigen_decomposition">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.eigen_decomposition.html#eigenstrapping.utils.eigen_decomposition">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">eigen_decomposition</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">&#39;matrix&#39;</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">eigen_decomposition</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'matrix'</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Decompose data using eigenmodes and calculate the coefficient of </span>
 <span class="sd">    contribution of each vector</span>
 <span class="sd">    </span>
@@ -267,15 +315,15 @@
 <span class="sd">    eigenmodes : np.ndarray of shape (n_vertices, M)</span>
 <span class="sd">        N = number of vertices, M = number of eigenmodes</span>
 <span class="sd">    method : string</span>
-<span class="sd">        method of calculation of coefficients: &#39;matrix&#39;, &#39;matrix_separate&#39;, </span>
-<span class="sd">        &#39;regression&#39;</span>
+<span class="sd">        method of calculation of coefficients: 'matrix', 'matrix_separate', </span>
+<span class="sd">        'regression'</span>
 <span class="sd">    </span>
 <span class="sd">    Returns:</span>
 <span class="sd">    -------</span>
 <span class="sd">    coeffs : numpy array of shape (N, 3)</span>
 <span class="sd">     coefficient values</span>
 <span class="sd">    </span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">N</span><span class="p">,</span> <span class="n">P</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span>
@@ -284,16 +332,16 @@
     
     <span class="n">_</span><span class="p">,</span> <span class="n">M</span> <span class="o">=</span> <span class="n">eigenmodes</span><span class="o">.</span><span class="n">shape</span>
     
-    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;matrix&#39;</span><span class="p">:</span>
-        <span class="c1">#print(&quot;Using matrix decomposition to reconstruct data&quot;)</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'matrix'</span><span class="p">:</span>
+        <span class="c1">#print("Using matrix decomposition to reconstruct data")</span>
         <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">((</span><span class="n">eigenmodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">eigenmodes</span><span class="p">),</span> <span class="p">(</span><span class="n">eigenmodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">data</span><span class="p">))</span>
-    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;matrix_separate&#39;</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'matrix_separate'</span><span class="p">:</span>
         <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">P</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">P</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">P</span><span class="p">):</span>
                 <span class="n">coeffs</span><span class="p">[:,</span> <span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">((</span><span class="n">eigenmodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">eigenmodes</span><span class="p">),</span> <span class="p">(</span><span class="n">eigenmodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">data</span><span class="p">[:,</span> <span class="n">p</span><span class="p">]))</span>
-    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;regression&#39;</span><span class="p">:</span>
-        <span class="c1">#print(&quot;Using regression method to reconstruct data&quot;)</span>
+    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'regression'</span><span class="p">:</span>
+        <span class="c1">#print("Using regression method to reconstruct data")</span>
         <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">P</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">P</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">P</span><span class="p">):</span>
@@ -302,7 +350,7 @@
             <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">lstsq</span><span class="p">(</span><span class="n">eigenmodes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
             
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Accepted methods for decomposition are &#39;matrix&#39;, and &#39;regression&#39;&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Accepted methods for decomposition are 'matrix', and 'regression'"</span><span class="p">)</span>
                 
     <span class="k">return</span> <span class="n">coeffs</span></div>
 
@@ -310,7 +358,7 @@
 <div class="viewcode-block" id="calc_surface_connectivity">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.calc_surface_connectivity.html#eigenstrapping.utils.calc_surface_connectivity">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">calc_surface_connectivity</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">parc</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Calculate surface-based connectivity matrix.    </span>
 
 <span class="sd">    Parameters</span>
@@ -325,7 +373,7 @@
 <span class="sd">    surface_connectivity : np.ndarray of shape (num_parcels, num_parcels)</span>
 <span class="sd">        Surface connectivity matrix</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">parc_data</span> <span class="o">=</span> <span class="n">calc_parcellate</span><span class="p">(</span><span class="n">parc</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
     <span class="n">matrix</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">pairwise_r</span><span class="p">(</span><span class="n">parc_data</span><span class="p">)</span>
@@ -337,9 +385,9 @@
 <div class="viewcode-block" id="compute_axes_ellipsoid">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.compute_axes_ellipsoid.html#eigenstrapping.utils.compute_axes_ellipsoid">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_axes_ellipsoid</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the axes of an ellipsoid given the eigenmodes.</span>
-<span class="sd">    &quot;&quot;&quot;</span>    
+<span class="sd">    """</span>    
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">)</span></div>
 
     
@@ -347,9 +395,9 @@
 <div class="viewcode-block" id="transform_to_spheroid">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.transform_to_spheroid.html#eigenstrapping.utils.transform_to_spheroid">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">transform_to_spheroid</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Transform the eigenmodes to a spheroid space</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">ellipsoid_axes</span> <span class="o">=</span> <span class="n">compute_axes_ellipsoid</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">)</span>
     <span class="c1">#ellipsoid_axes = ellipsoid_axes.reshape(-1, 1)</span>
     
@@ -362,9 +410,9 @@
 <div class="viewcode-block" id="transform_to_ellipsoid">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.transform_to_ellipsoid.html#eigenstrapping.utils.transform_to_ellipsoid">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">transform_to_ellipsoid</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Transform the eigenmodes in spheroid space back to ellipsoid by stretching</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="n">ellipsoid_axes</span> <span class="o">=</span> <span class="n">compute_axes_ellipsoid</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">)</span>
     
@@ -376,7 +424,7 @@
 <div class="viewcode-block" id="calc_parcellate">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.calc_parcellate.html#eigenstrapping.utils.calc_parcellate">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">calc_parcellate</span><span class="p">(</span><span class="n">parc</span><span class="p">,</span> <span class="n">data_input</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Calculate parcellated data given (N,) parcellation for every vertex of shape </span>
 <span class="sd">    (N,)</span>
 
@@ -392,18 +440,18 @@
 <span class="sd">    data_parcellated : (n_labels, M)</span>
 <span class="sd">        Parcellated data</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">if</span> <span class="n">is_string_like</span><span class="p">(</span><span class="n">parc</span><span class="p">):</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">ext</span> <span class="o">=</span> <span class="n">op</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">parc</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">&#39;.annot&#39;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">'.annot'</span><span class="p">:</span>
             <span class="n">parc</span> <span class="o">=</span> <span class="n">parcify</span><span class="p">(</span><span class="n">parc</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">&#39;.txt&#39;</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">'.txt'</span><span class="p">:</span>
             <span class="n">parc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">loadtxt</span><span class="p">(</span><span class="n">parc</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">&#39;.gii&#39;</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">ext</span> <span class="o">==</span> <span class="s1">'.gii'</span><span class="p">:</span>
             <span class="n">parc</span> <span class="o">=</span> <span class="n">image</span><span class="o">.</span><span class="n">load_img</span><span class="p">(</span><span class="n">parc</span><span class="p">)</span><span class="o">.</span><span class="n">agg_data</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Cannot read input parcellation&#39;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Cannot read input parcellation'</span><span class="p">)</span>
             
     <span class="n">num_vertices</span> <span class="o">=</span> <span class="n">parc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">parcels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">parc</span><span class="p">[</span><span class="n">parc</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">])</span>
@@ -430,7 +478,7 @@
 <div class="viewcode-block" id="parcellate_distmat">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.parcellate_distmat.html#eigenstrapping.utils.parcellate_distmat">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parcellate_distmat</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">parc</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Parcellate a dense distance matrix</span>
 
 <span class="sd">    Parameters</span>
@@ -446,7 +494,7 @@
 <span class="sd">    D : ndarray of shape (num_parcels, num_parcels)</span>
 <span class="sd">        Parcellated distance matrix</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="n">D</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">row_stack</span><span class="p">([</span>
         <span class="n">calc_parcellate</span><span class="p">(</span><span class="n">parc</span><span class="p">,</span> <span class="n">D</span><span class="p">[</span><span class="n">row</span><span class="p">])</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -464,14 +512,14 @@
     <span class="k">return</span> <span class="n">data_normalized</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">read_annot</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">orig_ids</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read in a Freesurfer annotation from a ``.annot`` file.</span>
+<span class="w">    </span><span class="sd">"""Read in a Freesurfer annotation from a ``.annot`` file.</span>
 
 <span class="sd">    An ``.annot`` file contains a sequence of vertices with a label (also known</span>
-<span class="sd">    as an &quot;annotation value&quot;) associated with each vertex, and then a sequence</span>
+<span class="sd">    as an "annotation value") associated with each vertex, and then a sequence</span>
 <span class="sd">    of colors corresponding to each label.</span>
 
 <span class="sd">    Annotation file format versions 1 and 2 are supported, corresponding to</span>
-<span class="sd">    the &quot;old-style&quot; and &quot;new-style&quot; color table layout.</span>
+<span class="sd">    the "old-style" and "new-style" color table layout.</span>
 
 <span class="sd">    Note that the output color table ``ctab`` is in RGBT form, where T</span>
 <span class="sd">    (transparency) is 255 - alpha.</span>
@@ -499,8 +547,8 @@
 <span class="sd">        RGBT + label id colortable array.</span>
 <span class="sd">    names : list of bytes</span>
 <span class="sd">        The names of the labels. The length of the list is n_labels.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
+<span class="sd">    """</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
         <span class="n">dt</span> <span class="o">=</span> <span class="n">_ANNOT_DT</span>
 
         <span class="c1"># number of vertices</span>
@@ -513,17 +561,17 @@
         <span class="c1"># is there a color table?</span>
         <span class="n">ctab_exists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ctab_exists</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">&#39;Color table not found in annotation file&#39;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'Color table not found in annotation file'</span><span class="p">)</span>
 
         <span class="c1"># in old-format files, the next field will contain the number of</span>
         <span class="c1"># entries in the color table. In new-format files, this must be</span>
         <span class="c1"># equal to -2</span>
         <span class="n">n_entries</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
-        <span class="c1"># We&#39;ve got an old-format .annot file.</span>
+        <span class="c1"># We've got an old-format .annot file.</span>
         <span class="k">if</span> <span class="n">n_entries</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">ctab</span><span class="p">,</span> <span class="n">names</span> <span class="o">=</span> <span class="n">_read_annot_ctab_old_format</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">n_entries</span><span class="p">)</span>
-        <span class="c1"># We&#39;ve got a new-format .annot file</span>
+        <span class="c1"># We've got a new-format .annot file</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">ctab</span><span class="p">,</span> <span class="n">names</span> <span class="o">=</span> <span class="n">_read_annot_ctab_new_format</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="o">-</span><span class="n">n_entries</span><span class="p">)</span>
 
@@ -538,10 +586,10 @@
     <span class="k">return</span> <span class="n">labels</span><span class="p">,</span> <span class="n">ctab</span><span class="p">,</span> <span class="n">names</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pack_rgb</span><span class="p">(</span><span class="n">rgb</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Pack an RGB sequence into a single integer.</span>
+<span class="w">    </span><span class="sd">"""Pack an RGB sequence into a single integer.</span>
 
 <span class="sd">    Used by :func:`read_annot` and :func:`write_annot` to generate</span>
-<span class="sd">    &quot;annotation values&quot; for a Freesurfer ``.annot`` file.</span>
+<span class="sd">    "annotation values" for a Freesurfer ``.annot`` file.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -552,12 +600,12 @@
 <span class="sd">    -------</span>
 <span class="sd">    out : ndarray, shape (n, 1)</span>
 <span class="sd">        Annotation values for each color.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">bitshifts</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">8</span><span class="p">],</span> <span class="p">[</span><span class="mi">16</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">rgb</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">rgb</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">bitshifts</span><span class="p">)</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_read_annot_ctab_old_format</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">n_entries</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read in an old-style Freesurfer color table from `fobj`.</span>
+<span class="w">    </span><span class="sd">"""Read in an old-style Freesurfer color table from `fobj`.</span>
 
 <span class="sd">    Note that the output color table ``ctab`` is in RGBT form, where T</span>
 <span class="sd">    (transparency) is 255 - alpha.</span>
@@ -580,20 +628,20 @@
 <span class="sd">        RGBT colortable array - the last column contains all zeros.</span>
 <span class="sd">    names : list of str</span>
 <span class="sd">        The names of the labels. The length of the list is n_entries.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">assert</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">&#39;read&#39;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="k">assert</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">'read'</span><span class="p">)</span>
 
     <span class="n">dt</span> <span class="o">=</span> <span class="n">_ANNOT_DT</span>
     <span class="c1"># orig_tab string length + string</span>
     <span class="n">length</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">orig_tab</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">&#39;&gt;c&#39;</span><span class="p">,</span> <span class="n">length</span><span class="p">)</span>
+    <span class="n">orig_tab</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">'&gt;c'</span><span class="p">,</span> <span class="n">length</span><span class="p">)</span>
     <span class="n">orig_tab</span> <span class="o">=</span> <span class="n">orig_tab</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">()</span>
     <span class="n">ctab</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_entries</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">dt</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_entries</span><span class="p">):</span>
         <span class="c1"># structure name length + string</span>
         <span class="n">name_length</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;|S</span><span class="si">%d</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">name_length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"|S</span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">name_length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="c1"># read RGBT for this entry</span>
         <span class="n">ctab</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="mi">4</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
@@ -602,7 +650,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_read_annot_ctab_new_format</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">ctab_version</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read in a new-style Freesurfer color table from `fobj`.</span>
+<span class="w">    </span><span class="sd">"""Read in a new-style Freesurfer color table from `fobj`.</span>
 
 <span class="sd">    Note that the output color table ``ctab`` is in RGBT form, where T</span>
 <span class="sd">    (transparency) is 255 - alpha.</span>
@@ -625,19 +673,19 @@
 <span class="sd">        RGBT colortable array - the last column contains all zeros.</span>
 <span class="sd">    names : list of str</span>
 <span class="sd">        The names of the labels. The length of the list is n_labels.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">assert</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">&#39;read&#39;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="k">assert</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s1">'read'</span><span class="p">)</span>
 
     <span class="n">dt</span> <span class="o">=</span> <span class="n">_ANNOT_DT</span>
     <span class="c1"># This code works with a file version == 2, nothing else</span>
     <span class="k">if</span> <span class="n">ctab_version</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">&#39;Unrecognised .annot file version (</span><span class="si">%i</span><span class="s1">)&#39;</span><span class="p">,</span> <span class="n">ctab_version</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'Unrecognised .annot file version (</span><span class="si">%i</span><span class="s1">)'</span><span class="p">,</span> <span class="n">ctab_version</span><span class="p">)</span>
     <span class="c1"># maximum LUT index present in the file</span>
     <span class="n">max_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">ctab</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">max_index</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">dt</span><span class="p">)</span>
     <span class="c1"># orig_tab string length + string</span>
     <span class="n">length</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;|S</span><span class="si">%d</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># Orig table path</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"|S</span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># Orig table path</span>
     <span class="c1"># number of LUT entries present in the file</span>
     <span class="n">entries_to_read</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">()</span>
@@ -646,7 +694,7 @@
         <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="c1"># structure name length + string</span>
         <span class="n">name_length</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;|S</span><span class="si">%d</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">name_length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"|S</span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">name_length</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="c1"># RGBT</span>
         <span class="n">ctab</span><span class="p">[</span><span class="n">idx</span><span class="p">,</span> <span class="p">:</span><span class="mi">4</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
@@ -654,7 +702,7 @@
     <span class="k">return</span> <span class="n">ctab</span><span class="p">,</span> <span class="n">names</span>
     
 <span class="k">def</span><span class="w"> </span><span class="nf">_fread3</span><span class="p">(</span><span class="n">fobj</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read a 3-byte int from an open binary file object</span>
+<span class="w">    </span><span class="sd">"""Read a 3-byte int from an open binary file object</span>
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    fobj : file</span>
@@ -663,41 +711,41 @@
 <span class="sd">    -------</span>
 <span class="sd">    n : int</span>
 <span class="sd">        A 3 byte int</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">b1</span><span class="p">,</span> <span class="n">b2</span><span class="p">,</span> <span class="n">b3</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;u1&quot;</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="n">b1</span><span class="p">,</span> <span class="n">b2</span><span class="p">,</span> <span class="n">b3</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;u1"</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">b1</span> <span class="o">&lt;&lt;</span> <span class="mi">16</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">b2</span> <span class="o">&lt;&lt;</span> <span class="mi">8</span><span class="p">)</span> <span class="o">+</span> <span class="n">b3</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_read_volume_info</span><span class="p">(</span><span class="n">fobj</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Helper for reading the footer from a surface file.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Helper for reading the footer from a surface file."""</span>
     <span class="n">volume_info</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
-    <span class="n">head</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">head</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="p">[</span><span class="mi">20</span><span class="p">]):</span>  <span class="c1"># Read two bytes more</span>
-        <span class="n">head</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">head</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">)])</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">head</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="mi">2</span><span class="p">)])</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">])</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span>
             <span class="n">head</span><span class="p">,</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">20</span><span class="p">]</span>
         <span class="p">):</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">&quot;Unknown extension code.&quot;</span><span class="p">)</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Unknown extension code."</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">volume_info</span>
         <span class="n">head</span> <span class="o">=</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">]</span>
 
-    <span class="n">volume_info</span><span class="p">[</span><span class="s2">&quot;head&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">head</span>
+    <span class="n">volume_info</span><span class="p">[</span><span class="s2">"head"</span><span class="p">]</span> <span class="o">=</span> <span class="n">head</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span>
-        <span class="s2">&quot;valid&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;filename&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;volume&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;voxelsize&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;xras&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;yras&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;zras&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;cras&quot;</span><span class="p">,</span>
+        <span class="s2">"valid"</span><span class="p">,</span>
+        <span class="s2">"filename"</span><span class="p">,</span>
+        <span class="s2">"volume"</span><span class="p">,</span>
+        <span class="s2">"voxelsize"</span><span class="p">,</span>
+        <span class="s2">"xras"</span><span class="p">,</span>
+        <span class="s2">"yras"</span><span class="p">,</span>
+        <span class="s2">"zras"</span><span class="p">,</span>
+        <span class="s2">"cras"</span><span class="p">,</span>
     <span class="p">]:</span>
-        <span class="n">pair</span> <span class="o">=</span> <span class="n">fobj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="p">)</span>
+        <span class="n">pair</span> <span class="o">=</span> <span class="n">fobj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">!=</span> <span class="n">key</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">pair</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">IOError</span><span class="p">(</span><span class="s2">&quot;Error parsing volume info.&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;valid&quot;</span><span class="p">,</span> <span class="s2">&quot;filename&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">IOError</span><span class="p">(</span><span class="s2">"Error parsing volume info."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"valid"</span><span class="p">,</span> <span class="s2">"filename"</span><span class="p">):</span>
             <span class="n">volume_info</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;volume&quot;</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"volume"</span><span class="p">:</span>
             <span class="n">volume_info</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">volume_info</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
@@ -705,7 +753,7 @@
     <span class="k">return</span> <span class="n">volume_info</span>    
     
 <span class="k">def</span><span class="w"> </span><span class="nf">read_geometry</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">read_metadata</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">read_stamp</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read a triangular format Freesurfer surface mesh.</span>
+<span class="w">    </span><span class="sd">"""Read a triangular format Freesurfer surface mesh.</span>
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    filepath : str</span>
@@ -713,15 +761,15 @@
 <span class="sd">    read_metadata : bool, optional</span>
 <span class="sd">        If True, read and return metadata as key-value pairs.</span>
 <span class="sd">        Valid keys:</span>
-<span class="sd">        * &#39;head&#39; : array of int</span>
-<span class="sd">        * &#39;valid&#39; : str</span>
-<span class="sd">        * &#39;filename&#39; : str</span>
-<span class="sd">        * &#39;volume&#39; : array of int, shape (3,)</span>
-<span class="sd">        * &#39;voxelsize&#39; : array of float, shape (3,)</span>
-<span class="sd">        * &#39;xras&#39; : array of float, shape (3,)</span>
-<span class="sd">        * &#39;yras&#39; : array of float, shape (3,)</span>
-<span class="sd">        * &#39;zras&#39; : array of float, shape (3,)</span>
-<span class="sd">        * &#39;cras&#39; : array of float, shape (3,)</span>
+<span class="sd">        * 'head' : array of int</span>
+<span class="sd">        * 'valid' : str</span>
+<span class="sd">        * 'filename' : str</span>
+<span class="sd">        * 'volume' : array of int, shape (3,)</span>
+<span class="sd">        * 'voxelsize' : array of float, shape (3,)</span>
+<span class="sd">        * 'xras' : array of float, shape (3,)</span>
+<span class="sd">        * 'yras' : array of float, shape (3,)</span>
+<span class="sd">        * 'zras' : array of float, shape (3,)</span>
+<span class="sd">        * 'cras' : array of float, shape (3,)</span>
 <span class="sd">    read_stamp : bool, optional</span>
 <span class="sd">        Return the comment from the file</span>
 <span class="sd">    Returns</span>
@@ -736,29 +784,29 @@
 <span class="sd">    create_stamp : str</span>
 <span class="sd">        Returned only if `read_stamp` is True.  The comment added by the</span>
 <span class="sd">        program that saved the file.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">volume_info</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
 
     <span class="n">TRIANGLE_MAGIC</span> <span class="o">=</span> <span class="mi">16777214</span>
 
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
         <span class="n">magic</span> <span class="o">=</span> <span class="n">_fread3</span><span class="p">(</span><span class="n">fobj</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">magic</span> <span class="o">==</span> <span class="n">TRIANGLE_MAGIC</span><span class="p">:</span>  <span class="c1"># Triangle file</span>
-            <span class="n">create_stamp</span> <span class="o">=</span> <span class="n">fobj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+            <span class="n">create_stamp</span> <span class="o">=</span> <span class="n">fobj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
             <span class="n">test_dev</span> <span class="o">=</span> <span class="n">fobj</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="mi">1</span><span class="p">)[:</span><span class="mi">1</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">test_dev</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">test_dev</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">:</span>
                 <span class="n">fobj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
-            <span class="n">vnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">fnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">coords</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;f4&quot;</span><span class="p">,</span> <span class="n">vnum</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">vnum</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
-            <span class="n">faces</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="n">fnum</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">fnum</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+            <span class="n">vnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">fnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">coords</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;f4"</span><span class="p">,</span> <span class="n">vnum</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">vnum</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+            <span class="n">faces</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="n">fnum</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">fnum</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">read_metadata</span><span class="p">:</span>
                 <span class="n">volume_info</span> <span class="o">=</span> <span class="n">_read_volume_info</span><span class="p">(</span><span class="n">fobj</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">&quot;File does not appear to be a Freesurfer surface (triangle file)&quot;</span>
+                <span class="s2">"File does not appear to be a Freesurfer surface (triangle file)"</span>
             <span class="p">)</span>
 
     <span class="n">coords</span> <span class="o">=</span> <span class="n">coords</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>  <span class="c1"># XXX: due to mayavi bug on mac 32bits</span>
@@ -766,7 +814,7 @@
     <span class="n">ret</span> <span class="o">=</span> <span class="p">(</span><span class="n">coords</span><span class="p">,</span> <span class="n">faces</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">read_metadata</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">volume_info</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">&quot;No volume information contained in the file&quot;</span><span class="p">)</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"No volume information contained in the file"</span><span class="p">)</span>
         <span class="n">ret</span> <span class="o">+=</span> <span class="p">(</span><span class="n">volume_info</span><span class="p">,)</span>
     <span class="k">if</span> <span class="n">read_stamp</span><span class="p">:</span>
         <span class="n">ret</span> <span class="o">+=</span> <span class="p">(</span><span class="n">create_stamp</span><span class="p">,)</span>
@@ -774,7 +822,7 @@
     <span class="k">return</span> <span class="n">ret</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">read_label</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">read_scalars</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Load in a Freesurfer .label file.</span>
+<span class="w">    </span><span class="sd">"""Load in a Freesurfer .label file.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -790,7 +838,7 @@
 <span class="sd">    scalar_array : numpy array (floats)</span>
 <span class="sd">        Only returned if `read_scalars` is True.  Array of scalar data for each</span>
 <span class="sd">        vertex.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">label_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">loadtxt</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">skiprows</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">usecols</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">read_scalars</span><span class="p">:</span>
         <span class="n">scalar_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">loadtxt</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">skiprows</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">usecols</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
@@ -798,7 +846,7 @@
     <span class="k">return</span> <span class="n">label_array</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">write_label</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="n">vertices</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Write Freesurfer label data `values` to filepath `filepath`</span>
 
 <span class="sd">    Parameters</span>
@@ -809,35 +857,35 @@
 <span class="sd">        Coordinates of each vertex</span>
 <span class="sd">    values : optional, shape (n_vertices,)</span>
 <span class="sd">        Array of scalar data for each vertex. The default is None.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     
     <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">vector</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
         <span class="n">vnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">vector</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">vector</span><span class="o">.</span><span class="n">shape</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">((</span><span class="n">vnum</span><span class="p">,),</span> <span class="p">(</span><span class="n">vnum</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">vnum</span><span class="p">),</span> <span class="p">(</span><span class="n">vnum</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Invalid shape: argument values must be a vector&#39;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Invalid shape: argument values must be a vector'</span><span class="p">)</span>
             
     <span class="k">else</span><span class="p">:</span>
         <span class="n">vector</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">vnum</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
     
-    <span class="n">start_line</span> <span class="o">=</span> <span class="s1">&#39;#!ascii label  , from subject  vox2ras=TkReg</span><span class="se">\n</span><span class="s1">&#39;</span>
+    <span class="n">start_line</span> <span class="o">=</span> <span class="s1">'#!ascii label  , from subject  vox2ras=TkReg</span><span class="se">\n</span><span class="s1">'</span>
     <span class="n">magic_number</span> <span class="o">=</span> <span class="n">vnum</span> <span class="o">+</span> <span class="mi">6000</span>
     
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
         <span class="n">fobj</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">start_line</span><span class="p">)</span>
-        <span class="n">fobj</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">magic_number</span><span class="si">}</span><span class="se">\n</span><span class="s1">&#39;</span><span class="p">)</span>
+        <span class="n">fobj</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">magic_number</span><span class="si">}</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
         
         <span class="c1">#now write vertex and label array</span>
-        <span class="n">label_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">vnum</span><span class="p">)),</span> <span class="n">vertices</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">vector</span><span class="o">.</span><span class="n">T</span><span class="p">))</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">&#39;&gt;f4&#39;</span><span class="p">)</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">label_array</span><span class="p">,</span> <span class="n">fmt</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;</span><span class="si">%i</span><span class="s1">&#39;</span><span class="p">,</span><span class="s1">&#39;</span><span class="si">%f</span><span class="s1">&#39;</span><span class="p">,</span><span class="s1">&#39;</span><span class="si">%f</span><span class="s1">&#39;</span><span class="p">,</span><span class="s1">&#39;</span><span class="si">%f</span><span class="s1">&#39;</span><span class="p">,</span><span class="s1">&#39;</span><span class="si">%f</span><span class="s1">&#39;</span><span class="p">])</span>
+        <span class="n">label_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">vnum</span><span class="p">)),</span> <span class="n">vertices</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">vector</span><span class="o">.</span><span class="n">T</span><span class="p">))</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'&gt;f4'</span><span class="p">)</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="n">label_array</span><span class="p">,</span> <span class="n">fmt</span><span class="o">=</span><span class="p">[</span><span class="s1">'</span><span class="si">%i</span><span class="s1">'</span><span class="p">,</span><span class="s1">'</span><span class="si">%f</span><span class="s1">'</span><span class="p">,</span><span class="s1">'</span><span class="si">%f</span><span class="s1">'</span><span class="p">,</span><span class="s1">'</span><span class="si">%f</span><span class="s1">'</span><span class="p">,</span><span class="s1">'</span><span class="si">%f</span><span class="s1">'</span><span class="p">])</span>
         
 <span class="k">def</span><span class="w"> </span><span class="nf">read_morph_data</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read a Freesurfer morphometry data file.</span>
+<span class="w">    </span><span class="sd">"""Read a Freesurfer morphometry data file.</span>
 
-<span class="sd">    This function reads in what Freesurfer internally calls &quot;curv&quot; file types,</span>
+<span class="sd">    This function reads in what Freesurfer internally calls "curv" file types,</span>
 <span class="sd">    (e.g. ?h. curv, ?h.thickness), but as that has the potential to cause</span>
-<span class="sd">    confusion where &quot;curv&quot; also refers to the surface curvature values,</span>
-<span class="sd">    we refer to these files as &quot;morphometry&quot; files with PySurfer.</span>
+<span class="sd">    confusion where "curv" also refers to the surface curvature values,</span>
+<span class="sd">    we refer to these files as "morphometry" files with PySurfer.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -848,16 +896,16 @@
 <span class="sd">    -------</span>
 <span class="sd">    curv : numpy array</span>
 <span class="sd">        Vector representation of surface morpometry values</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
+<span class="sd">    """</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filepath</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fobj</span><span class="p">:</span>
         <span class="n">magic</span> <span class="o">=</span> <span class="n">_fread3</span><span class="p">(</span><span class="n">fobj</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">magic</span> <span class="o">==</span> <span class="mi">16777215</span><span class="p">:</span>
-            <span class="n">vnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i4&quot;</span><span class="p">,</span> <span class="mi">3</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">curv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;f4&quot;</span><span class="p">,</span> <span class="n">vnum</span><span class="p">)</span>
+            <span class="n">vnum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i4"</span><span class="p">,</span> <span class="mi">3</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">curv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;f4"</span><span class="p">,</span> <span class="n">vnum</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">vnum</span> <span class="o">=</span> <span class="n">magic</span>
             <span class="n">_fread3</span><span class="p">(</span><span class="n">fobj</span><span class="p">)</span>
-            <span class="n">curv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">&quot;&gt;i2&quot;</span><span class="p">,</span> <span class="n">vnum</span><span class="p">)</span> <span class="o">/</span> <span class="mi">100</span>
+            <span class="n">curv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fromfile</span><span class="p">(</span><span class="n">fobj</span><span class="p">,</span> <span class="s2">"&gt;i2"</span><span class="p">,</span> <span class="n">vnum</span><span class="p">)</span> <span class="o">/</span> <span class="mi">100</span>
     <span class="k">return</span> <span class="n">curv</span>
 </pre></div>
 

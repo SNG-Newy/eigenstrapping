@@ -8,12 +8,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.fit.surface_fit &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
@@ -101,56 +101,42 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="eigenstrapping.fit.surface_fit">
 <span class="sig-prename descclassname"><span class="pre">eigenstrapping.fit.</span></span><span class="sig-name descname"><span class="pre">surface_fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">D</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nsurrs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_diags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surrs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/fit.html#surface_fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.fit.surface_fit" title="Link to this definition"></a></dt>
-<dd><p>Evaluate variogram fits for :class: <cite>eigenstrapping.SurfaceEigenstrapping</cite>
-to determine how many modes to decompose surface map with. Returns two plots:</p>
+<dd><p>Generate surrogates of a surface map with <a class="reference internal" href="eigenstrapping.SurfaceEigenstrapping.html#eigenstrapping.SurfaceEigenstrapping" title="eigenstrapping.SurfaceEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">eigenstrapping.SurfaceEigenstrapping</span></code></a>
+and plot how well they match it. This shows whether <cite>num_modes</cite> is large
+enough. From left to right, the panels show:</p>
 <blockquote>
-<div><p>left - variogram fit
-middle - surrogate pairwise correlation with original map <cite>x</cite>
-right - histogram of surrogate residuals with original map <cite>x</cite></p>
+<div><ol class="arabic simple">
+<li><p>the variograms of the map and the surrogates</p></li>
+<li><p>the correlations of the surrogates with the map</p></li>
+<li><p>the differences between the map and each surrogate</p></li>
+</ol>
 </div></blockquote>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>(</em><em>N</em><em>,</em><em>) </em><em>np.ndarray</em>) – Target brain map</p></li>
-<li><p><strong>D</strong> (<em>(</em><em>N</em><em>,</em><em>N</em><em>) </em><em>np.ndarray</em><em> or </em><em>np.memmap</em>) – Pairwise distance matrix between elements of <cite>x</cite></p></li>
-<li><p><strong>index</strong> (<em>(</em><em>N</em><em>,</em><em>N</em><em>) </em><em>np.ndarray</em><em> or </em><em>np.memmap</em>) – See <a href="#id1"><span class="problematic" id="id2">:method:`variogram.variogram`</span></a></p></li>
-<li><p><strong>nsurr</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.13)"><em>int</em></a><em>, </em><em>default 20</em>) – Number of simulated surrogate maps from which to compute variograms</p></li>
-<li><p><strong>return_data</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>default False</em>) – if True, return the surrogates</p></li>
-<li><p><strong>extra_diags</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>default False</em>) – <dl class="simple">
-<dt>if True, return extra diagnostics</dt><dd><ol class="arabic simple">
-<li><p>modal power spectra of original and surrogates</p></li>
-<li><p>Local Moran’s I of original and surrogates</p></li>
-</ol>
-</dd>
-</dl>
-</p></li>
-<li><p><strong>surrs</strong> (<em>(</em><em>m</em><em>,</em><em>N</em><em>) </em><em>np.ndarray</em><em> or </em><em>np.memmap</em><em> or </em><em>path to file</em>) – If not <cite>None</cite>, skips null generation and calculates the variogram for the
-given set of surrogates in <cite>surrs</cite>. Expects these to be of shape (m,N) in
-array-like or <cite>str</cite> of path to file (in .txt or .npy format) containing
-this array.</p></li>
-<li><p><strong>params</strong> – Keyword arguments for :class: <cite>eigenstrapping.SurfaceEigenstrapping</cite> or
-:method: <cite>variogram.variogram</cite>. If eigenmodes and eigenvalues have been
-precomputed for the surface that <cite>x</cite> exists on, then pass them as <cite>evals</cite>
-and <cite>emodes</cite>. If they’re not given, then a <cite>surface</cite> must be given.
-See :class: <cite>eigenstrapping.Eigenstrapping</cite> for more details.</p></li>
+<li><p><strong>x</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>N</em><em>,</em><em>)</em>) – Original map</p></li>
+<li><p><strong>D</strong> (<em>np.ndarray</em><em> or </em><em>np.memmap</em><em> of </em><em>shape</em><em> (</em><em>N</em><em>, </em><em>N</em><em>)</em>) – Distances from each vertex in increasing order, and the vertices that
+they belong to. See <a class="reference internal" href="eigenstrapping.datasets.txt2memmap.html#eigenstrapping.datasets.txt2memmap" title="eigenstrapping.datasets.txt2memmap"><code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.datasets.txt2memmap()</span></code></a></p></li>
+<li><p><strong>index</strong> (<em>np.ndarray</em><em> or </em><em>np.memmap</em><em> of </em><em>shape</em><em> (</em><em>N</em><em>, </em><em>N</em><em>)</em>) – Distances from each vertex in increasing order, and the vertices that
+they belong to. See <a class="reference internal" href="eigenstrapping.datasets.txt2memmap.html#eigenstrapping.datasets.txt2memmap" title="eigenstrapping.datasets.txt2memmap"><code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.datasets.txt2memmap()</span></code></a></p></li>
+<li><p><strong>nsurrs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of surrogates. Default 10</p></li>
+<li><p><strong>num_modes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of modes used to make the surrogates. Default 100</p></li>
+<li><p><strong>return_data</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Return the surrogates. Default False</p></li>
+<li><p><strong>extra_diags</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Not used</p></li>
+<li><p><strong>surrs</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>nsurrs</em><em>, </em><em>N</em><em>) or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Array or file with surrogates to plot, instead of generating new ones</p></li>
+<li><p><strong>**params</strong> – Any other arguments of <a class="reference internal" href="eigenstrapping.SurfaceEigenstrapping.html#eigenstrapping.SurfaceEigenstrapping" title="eigenstrapping.SurfaceEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">eigenstrapping.SurfaceEigenstrapping</span></code></a>,
+which needs either <cite>surface</cite>, or <cite>emodes</cite> and <cite>evals</cite>, and the arguments
+<cite>ns</cite>, <cite>pv</cite>, <cite>nh</cite> and <cite>knn</cite> of
+<code class="xref py py-class docutils literal notranslate"><span class="pre">brainspace.null_models.variogram.SampledSurrogateMaps</span></code></p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><ul class="simple">
-<li><p><em>if and only if return_data is True</em></p></li>
-<li><p><strong>emp_var</strong> (<em>(M,) np.ndarray</em>) – empirical smoothed variogram values</p></li>
-<li><p><strong>u0</strong> (<em>(M,) np.ndarray</em>) – distances at which variogram values were computed</p></li>
-<li><p><strong>surr_var</strong> (<em>(nsurr, M) np.ndarray</em>) – surrogate maps’ smoothed variogram values</p></li>
-</ul>
-</p>
+<dd class="field-even"><p>The surrogates, if <cite>return_data</cite> is True</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray of shape (nsurrs, N)</p>
 </dd>
 </dl>
-<p class="rubric">Notes</p>
-<p>If <cite>return_data</cite> is False, this function generates and shows a matplotlib
-plot instance illustrating the fit of the surrogates’ variograms to the
-target map’s variogram. If <cite>return_data</cite> is True, this function returns the
-data needed to generate such a plot (i.e., the variogram values and the
-corresponding distances).</p>
 </dd></dl>
 
 <div style='clear:both'></div></section>

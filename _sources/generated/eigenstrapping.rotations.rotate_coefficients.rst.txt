@@ -1,0 +1,12 @@
+﻿eigenstrapping.rotations.rotate_coefficients
+============================================
+
+.. currentmodule:: eigenstrapping.rotations
+
+.. autofunction:: rotate_coefficients
+
+.. .. include:: modules/eigenstrapping.rotations.rotate_coefficients.examples
+
+.. raw:: html
+
+    <div style='clear:both'></div>

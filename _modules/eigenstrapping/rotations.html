@@ -7,12 +7,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>eigenstrapping.rotations &mdash; eigenstrapping 0.0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=d2d258e8" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
       <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=ccc4b35e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=a88dee72" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
@@ -76,9 +76,9 @@
            <div itemprop="articleBody">
              
   <h1>Source code for eigenstrapping.rotations</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Generate random rotation matrices of arbitrary size and rotate matrices</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">qr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.utils.validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_random_state</span>
@@ -112,7 +112,8 @@
     <span class="c1"># Compute the QR decomposition</span>
 
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">rs</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
+        <span class="c1"># the only rotations of a single mode are +1 and -1</span>
+        <span class="k">return</span> <span class="n">rs</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="o">-</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">],</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
     <span class="n">rotate</span> <span class="o">=</span> <span class="n">special_ortho_group</span><span class="o">.</span><span class="n">rvs</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">rs</span><span class="p">)</span>
     
     <span class="k">return</span> <span class="n">rotate</span></div>
@@ -120,8 +121,8 @@
 
 <div class="viewcode-block" id="rotate_matrix">
 <a class="viewcode-back" href="../../generated/eigenstrapping.rotations.rotate_matrix.html#eigenstrapping.rotations.rotate_matrix">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">rotate_matrix</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">&#39;indirect&#39;</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">rotate_matrix</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'indirect'</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Rotate an (n/m)-by-n matrix of arbitrary length n by the two methods </span>
 <span class="sd">    as outlined in [1].</span>
 
@@ -131,9 +132,11 @@
 <span class="sd">        Input matrix</span>
 <span class="sd">    method : str, optional</span>
 <span class="sd">        Which method to use. Refers to the nomenclature in [1], where</span>
-<span class="sd">        &#39;indirect&#39; refers to the Householder QR decomposition method [2],</span>
-<span class="sd">        while &#39;direct&#39; refers to the method of selecting random points</span>
-<span class="sd">        on the unit n-sphere directly as in [3]. The default is &#39;indirect&#39;.</span>
+<span class="sd">        'indirect' refers to the Householder QR decomposition method [2],</span>
+<span class="sd">        while 'direct' refers to the method of selecting random points</span>
+<span class="sd">        on the unit n-sphere directly as in [3]. The default is 'indirect'.</span>
+<span class="sd">    seed : None or int or np.random.RandomState, optional</span>
+<span class="sd">        Seed for random number generation. Default None</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -150,34 +153,71 @@
 <span class="sd">        seminumerical algorithms. Addison-Wesley Professional, Reading, </span>
 <span class="sd">        Mass, 3 edition edition, November 1997.</span>
 
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n</span> <span class="o">=</span> <span class="n">M</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;indirect&#39;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'indirect'</span><span class="p">:</span>
         <span class="n">rot</span> <span class="o">=</span> <span class="n">indirect_method</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
         <span class="n">M_rotated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">rot</span><span class="p">)</span>
     
-    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;direct&#39;</span><span class="p">:</span>
-        <span class="n">rot</span> <span class="o">=</span> <span class="n">direct_method</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'direct'</span><span class="p">:</span>
+        <span class="n">rot</span> <span class="o">=</span> <span class="n">direct_method</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
         <span class="n">M_rotated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">rot</span><span class="p">)</span>
     
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Method must be one of &#39;indirect&#39; or &#39;direct&#39;&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Method must be one of 'indirect' or 'direct'"</span><span class="p">)</span>
         
     <span class="k">return</span> <span class="n">M_rotated</span></div>
 
     
+<div class="viewcode-block" id="rotate_coefficients">
+<a class="viewcode-back" href="../../generated/eigenstrapping.rotations.rotate_coefficients.html#eigenstrapping.rotations.rotate_coefficients">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rotate_coefficients</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Rotate the coefficients of a map within each eigengroup.</span>
+<span class="sd">    </span>
+<span class="sd">    Dividing the modes of a group by `scale`, rotating them and multiplying</span>
+<span class="sd">    them by `scale` again gives the new modes ``emodes / scale @ R * scale``.</span>
+<span class="sd">    The map they make with the original coefficients is the same as the map the</span>
+<span class="sd">    original modes make with the coefficients ``R @ (scale * coeffs) / scale``.</span>
+<span class="sd">    Only the second needs no operation on the vertices, so it is much faster.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    coeffs : np.ndarray of shape (n_modes,)</span>
+<span class="sd">        Coefficients of the map</span>
+<span class="sd">    groups : list of np.ndarray</span>
+<span class="sd">        Indices of the modes in each eigengroup</span>
+<span class="sd">    scale : np.ndarray of shape (n_modes,)</span>
+<span class="sd">        Scale of each mode, the square root of its rescaled eigenvalue</span>
+<span class="sd">    seed : None or int or np.random.RandomState, optional</span>
+<span class="sd">        Seed for random number generation. Default None</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    rotated : np.ndarray of shape (n_modes,)</span>
+<span class="sd">        Coefficients of the surrogate map</span>
+
+<span class="sd">    """</span>
+    <span class="n">rs</span> <span class="o">=</span> <span class="n">check_random_state</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">rotated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">coeffs</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
+        <span class="n">rotated</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">=</span> <span class="n">indirect_method</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">),</span> <span class="n">seed</span><span class="o">=</span><span class="n">rs</span><span class="p">)</span> <span class="o">@</span> <span class="p">(</span><span class="n">scale</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">*</span> <span class="n">coeffs</span><span class="p">[</span><span class="n">g</span><span class="p">])</span> <span class="o">/</span> <span class="n">scale</span><span class="p">[</span><span class="n">g</span><span class="p">]</span>
+    
+    <span class="k">return</span> <span class="n">rotated</span></div>
+
+    
 <span class="k">class</span><span class="w"> </span><span class="nc">RotationMatrix</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Support class for saving, loading and generating random rotation matrices</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">filename</span> <span class="o">=</span> <span class="n">filename</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="kc">None</span>
         
     <span class="k">def</span><span class="w"> </span><span class="nf">load_single_matrix</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">l</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Load a single matrix for a given group and index</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">n</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">l</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">num_elements</span> <span class="o">=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">n</span>
         
@@ -186,7 +226,7 @@
         
         <span class="c1"># if data is None, memory-map the entire file</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">memmap</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">filename</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">&#39;float64&#39;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">&#39;r&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">memmap</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">filename</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float64'</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">'r'</span><span class="p">)</span>
             
         <span class="n">matrix_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="n">offset</span><span class="p">:</span><span class="n">offset</span><span class="o">+</span><span class="n">num_elements</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">matrix_data</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
@@ -205,7 +245,7 @@
         <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
     
     <span class="k">def</span><span class="w"> </span><span class="nf">get_random_rotation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">l</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Get random rotation matrix from large array.</span>
 
 <span class="sd">        Parameters</span>
@@ -218,9 +258,9 @@
 <span class="sd">        np.ndarray of shape (n, n)</span>
 <span class="sd">            Random rotation matrix where n = 2 * l + 1</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">l</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Group parameter must be greater than zero, got </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">l</span><span class="p">))</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Group parameter must be greater than zero, got </span><span class="si">{}</span><span class="s1">'</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">l</span><span class="p">))</span>
             
         <span class="n">random_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1000</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">load_single_matrix</span><span class="p">(</span><span class="n">l</span><span class="p">,</span> <span class="n">random_index</span><span class="p">)</span>
