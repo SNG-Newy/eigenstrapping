@@ -82,7 +82,6 @@ To run eigenstrapping, the following Python packages are required (these should 
 * `pandas <https://pandas.pydata.org/>`_
 * `gdown <https://pypi.org/project/gdown/>`_ (optional, required for Google Drive downloads)
 * `brainspace <https://github.com/MICA-MNI/BrainSpace/tree/master/>`_
-* `netneurotools <https://github.com/netneurolab/netneurotools>`_
 
 ``nibabel`` and ``nilearn`` are required for surfaces and volumes. ``matplotlib``
 is only required for fitting plots in `eigenstrapping.fit` and some of the surface

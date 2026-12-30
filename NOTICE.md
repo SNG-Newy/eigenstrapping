@@ -8,7 +8,7 @@
 | [BrainSpace](https://github.com/MICA-MNI/BrainSpace) | Masking of surface meshes in `geometry.py`. Modified. | BSD 3-Clause |
 | [LaPy](https://github.com/Deep-MI/LaPy) | Reading of FreeSurfer surfaces in `utils.py` and optional imports in `geometry.py`. Modified. | MIT |
 | [markello_spatialnulls](https://github.com/netneurolab/markello_spatialnulls) | Simulation of random fields and spatial autocorrelation in `spatial.py`, and helpers in `utils.py`. Modified. | BSD 3-Clause |
-| [netneurotools](https://github.com/netneurolab/netneurotools) | Matching of rotated vertices in `geometry.gen_eigensamples`, and templates of the documentation. Modified. | BSD 3-Clause |
+| [netneurotools](https://github.com/netneurolab/netneurotools) | Matching of rotated vertices in `geometry.gen_eigensamples`, `spatial.make_correlated_xy`, `utils.get_schaefer`, and templates of the documentation. Modified. | BSD 3-Clause |
 | [NiBabel](https://github.com/nipy/nibabel) | Reading and writing of FreeSurfer files in `utils.py`. Modified. | MIT |
 
 The example brain maps, masks and surfaces come from published datasets and atlases, and stay under the terms of their sources.

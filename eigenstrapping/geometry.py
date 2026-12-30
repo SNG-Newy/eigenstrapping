@@ -30,9 +30,8 @@ from scipy.spatial import distance_matrix
 from sklearn.neighbors import BallTree
 from scipy.optimize import linear_sum_assignment
 import copy
-from parspin import utils as putils
 
-from tqdm import tqdm
+from tqdm import tqdm, trange
 
 ASSOC_CELLS = vtkDataObject.FIELD_ASSOCIATION_CELLS
 ASSOC_POINTS = vtkDataObject.FIELD_ASSOCIATION_POINTS
@@ -1235,7 +1234,7 @@ def gen_eigensamples(emodes, evals, mask=None, n_rotate=1000, num_modes=100, che
     seeds = seed.randint(np.iinfo(np.int32).max, size=n_rotate)
     eigen_spins = Parallel(n_jobs=n_jobs)(
         delayed(_gen_method)(
-            emodes_masked, evals, groups, method, seed=seeds[n]) for n in putils.trange(n_rotate)
+            emodes_masked, evals, groups, method, seed=seeds[n]) for n in trange(n_rotate, leave=False)
     )
 
     return np.asarray(eigen_spins)

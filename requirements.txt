@@ -2,13 +2,12 @@ brainspace==0.1.10
 joblib
 lapy==1.0.1
 matplotlib<=3.8.4
-neuromaps
+neuromaps>=0.0.7
 nibabel
 nilearn<=0.10.2
 numpy
 pandas
+scikit-learn
 scipy>=0.11
 seaborn
-netneurotools>=0.2.4
 tqdm
-parspin
