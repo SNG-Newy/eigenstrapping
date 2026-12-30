@@ -1,0 +1,192 @@
+import sys
+from pathlib import Path
+import nibabel as nib
+import numpy as np
+import pytest
+from scipy.spatial import ConvexHull
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from eigenstrapping import SurfaceEigenstrapping, VolumetricEigenstrapping, geometry, rotations, stats
+
+RADIUS = 50.0
+DEGREES = 6
+
+
+@pytest.fixture(scope='module')
+def sphere(tmp_path_factory):
+    """sphere mesh, with polynomials orthogonalized degree by degree as its modes"""
+    n = 600
+    z = 1 - (2 * np.arange(n) + 1) / n
+    phi = np.pi * (1 + 5**.5) * np.arange(n)
+    r = np.sqrt(1 - z**2)
+    xyz = np.c_[r * np.cos(phi), r * np.sin(phi), z]
+    faces = ConvexHull(xyz).simplices
+
+    basis = np.ones((n, 1)) / np.sqrt(n)
+    for d in range(1, DEGREES + 1):
+        poly = np.stack([xyz[:, 0]**i * xyz[:, 1]**j * xyz[:, 2]**(d - i - j)
+                         for i in range(d + 1) for j in range(d + 1 - i)], axis=1)
+        poly = poly - basis @ (basis.T @ poly)
+        u = np.linalg.svd(poly, full_matrices=False)[0][:, :2 * d + 1]
+        basis = np.c_[basis, u - basis @ (basis.T @ u)]
+    degree = np.concatenate([[d] * (2 * d + 1) for d in range(1, DEGREES + 1)])
+    # distinct eigenvalues within each group, as on a cortical surface
+    evals = degree * (degree + 1) / RADIUS**2 * np.linspace(0.97, 1.03, len(degree))
+
+    fname = str(tmp_path_factory.mktemp('surf') / 'sphere.surf.gii')
+    nib.save(nib.GiftiImage(darrays=[
+        nib.gifti.GiftiDataArray((RADIUS * xyz).astype('float32'), intent='NIFTI_INTENT_POINTSET'),
+        nib.gifti.GiftiDataArray(faces.astype('int32'), intent='NIFTI_INTENT_TRIANGLE')]), fname)
+    return dict(surface=fname, evals=evals, emodes=basis[:, 1:]), xyz, degree
+
+
+def make_map(emodes, degree, rng):
+    return emodes @ (rng.standard_normal(len(degree)) / degree)
+
+
+def test_seed_controls_surrogates(sphere):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    a, b, c = [SurfaceEigenstrapping(data, seed=s, **kwargs)(n=3) for s in (1, 1, 2)]
+    assert np.array_equal(a, b)
+    assert not np.allclose(a, c)
+
+
+def test_single_mode_rotation_is_a_sign():
+    draws = np.array([rotations.indirect_method(1, seed=s)[0, 0] for s in range(50)])
+    assert set(draws) == {-1., 1.}
+
+
+def test_nearest_neighbour_rotations_are_independent_between_groups(sphere, monkeypatch):
+    kwargs, _, _ = sphere
+    states = []
+    original = rotations.indirect_method
+
+    def spy(n, seed=None):
+        states.append(seed.get_state()[1:3])
+        return original(n, seed=seed)
+
+    monkeypatch.setattr(geometry, 'indirect_method', spy)
+    geometry.gen_eigensamples(kwargs['emodes'], kwargs['evals'], mask=np.ones(600, bool), n_rotate=1, seed=0)
+    first, second = states[:2]
+    assert first[1] != second[1] or not np.array_equal(first[0], second[0])
+
+
+@pytest.mark.parametrize('n', [1, 3])
+def test_nearest_neighbour_surrogates_follow_seed(sphere, n):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    a, b, c = [SurfaceEigenstrapping(data, seed=s, use_nn=True, **kwargs)(n=n) for s in (1, 1, 2)]
+    assert a.reshape(n, -1).shape == (n, 600)
+    assert np.array_equal(a, b)
+    assert not np.allclose(a, c)
+
+
+def test_find_wavelength_is_twice_fwhm(monkeypatch):
+    calls = []
+    monkeypatch.setattr(geometry.subprocess, 'check_output', lambda cmd, **k: calls.append(cmd) or b'FWHM: 10.5\n')
+    assert geometry.find_wavelength('a surface.gii', np.ones(5), roi=np.ones(5)) == 21.0
+    assert '-roi' in calls[0] and calls[0][2] == 'a surface.gii'
+
+
+def test_find_wavelength_uses_the_chosen_column(tmp_path, monkeypatch):
+    columns = np.arange(15, dtype='float32').reshape(3, 5)
+    fname = str(tmp_path / 'data.func.gii')
+    nib.save(nib.GiftiImage(darrays=[nib.gifti.GiftiDataArray(c) for c in columns]), fname)
+    used = []
+
+    def fake_wb(cmd, **kwargs):
+        used.append(nib.load(cmd[3]).darrays[int(cmd[cmd.index('-column') + 1]) - 1].data)
+        return b'FWHM: 10.5\n'
+
+    monkeypatch.setattr(geometry.subprocess, 'check_output', fake_wb)
+    geometry.find_wavelength('surface.gii', fname, column=2)
+    geometry.find_wavelength('surface.gii', columns.T, column=3)
+    assert np.array_equal(used, columns[1:])
+
+
+@pytest.mark.parametrize('degrees_kept', [1, 3, 5])
+def test_truncate_modes(sphere, monkeypatch, degrees_kept):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    # a wavelength between those of the last group kept and the first one dropped
+    w = np.mean([2 * np.pi * RADIUS / np.sqrt(d * (d + 1)) for d in (degrees_kept, degrees_kept + 1)])
+    monkeypatch.setattr(geometry, 'find_wavelength', lambda *a, **k: w)
+    eig = SurfaceEigenstrapping(data, truncate_modes=True, **kwargs)
+    n = np.sum(degree <= degrees_kept)
+    assert eig.fwhm == w and eig.num_modes == n
+    assert np.array_equal(eig.evals, kwargs['evals'][:n]) and eig.emodes.shape == (600, n)
+    assert eig(n=2).shape == (2, 600)
+
+
+def test_truncate_modes_needs_enough_modes(sphere, monkeypatch):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    monkeypatch.setattr(geometry, 'find_wavelength', lambda *a, **k: 1.0)
+    with pytest.raises(RuntimeError, match='more modes'):
+        SurfaceEigenstrapping(data, truncate_modes=True, **kwargs)
+
+
+@pytest.mark.parametrize('s', [0.0, 1.0, 2.5])
+def test_rescale_exponent_conserves_matching_energy(sphere, s):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    eig = SurfaceEigenstrapping(data, seed=0, rescale_exponent=s, **kwargs)
+    new = eig.emodes.T @ (eig.generate(output_modes=True) @ eig.coeffs)
+    for d in range(1, DEGREES + 1):
+        g = degree == d
+        energy = [np.sum(eig.evals[g]**s * b[g]**2) for b in (eig.coeffs, new)]
+        assert np.isclose(*energy)
+        assert not np.allclose(eig.coeffs[g], new[g])
+
+
+def rescale(x, target):
+    return target.min() + (x - x.min()) * np.ptp(target) / np.ptp(x)
+
+
+@pytest.mark.parametrize('options', [{}, {'rescale_exponent': 2.5}, {'normalize': False}])
+def test_rotated_coefficients_match_rotated_modes(sphere, options):
+    kwargs, _, degree = sphere
+    data = make_map(kwargs['emodes'], degree, np.random.default_rng(0))
+    modes, surrogate = [SurfaceEigenstrapping(data, seed=5, resample=False, **options, **kwargs).generate(output_modes=m)
+                        for m in (True, False)]
+    eig = SurfaceEigenstrapping(data, **kwargs)
+    assert np.allclose(surrogate, rescale(modes @ eig.coeffs, data))
+    assert not np.allclose(surrogate, data)
+
+
+def test_rotated_coefficients_match_rotated_modes_volume(sphere):
+    kwargs, _, degree = sphere
+    rng = np.random.default_rng(0)
+    # interpolation to voxels leaves the modes neither orthogonal nor of unit length
+    emodes = kwargs['emodes'] * rng.uniform(0.5, 2, len(degree)) + 0.01 * rng.standard_normal(kwargs['emodes'].shape)
+    eig = VolumetricEigenstrapping.__new__(VolumetricEigenstrapping)
+    vars(eig).update(_emodes=emodes, _gram=emodes.T @ emodes, evals=kwargs['evals'], coeffs=rng.standard_normal(len(degree)),
+                     groups=[np.flatnonzero(degree == d) for d in range(1, DEGREES + 1)],
+                     randomize=False, resample=False, permute=False)
+    eig._rs = np.random.RandomState(5)
+    modes = eig.generate(output_modes=True)
+    eig._rs = np.random.RandomState(5)
+    assert np.allclose(np.linalg.norm(modes, axis=0), 1)
+    assert np.allclose(eig.generate(), modes @ eig.coeffs)
+
+
+def test_homogeneity_test(sphere):
+    kwargs, xyz, degree = sphere
+    rng = np.random.default_rng(3)
+    labels = 1 + (xyz[:, 0] > 0) + 2 * (xyz[:, 1] > 0)
+
+    def pvalue(gain):
+        eig = SurfaceEigenstrapping(make_map(kwargs['emodes'], degree, rng) * gain, seed=0, **kwargs)
+        p, z = eig.homogeneity_test(labels, n=39)
+        assert z.shape == (2, 4)
+        return p
+
+    # 60 homogeneous maps at a nominal 10%: more than 14 rejections has probability < .001
+    assert np.sum([pvalue(1.0) <= .1 for _ in range(60)]) <= 14
+    assert np.sum([pvalue(np.exp(1.5 * xyz[:, 0])) <= .1 for _ in range(10)]) >= 9
+
+
+def test_compare_maps_both_reports_larger_p(monkeypatch):
+    monkeypatch.setattr(stats, 'compare_maps', lambda src, trg, nulls: (0.3, {'a': 0.01, 'b': 0.2}[nulls]))
+    assert stats.compare_maps_both('x', 'y', 'a', 'b') == (0.3, 0.2, (0.01, 0.2))

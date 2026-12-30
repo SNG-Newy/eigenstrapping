@@ -969,16 +969,18 @@ def find_wavelength(surface, data, roi=None, column=None, demean=True):
         Surface for `data`.
     data : np.ndarray or str to filepath (N,)
         Data on `surface` to find FWHM
-    roi : str to filepath, optional
-        Region-of-interest mask. Default None
-    column
+    roi : str to filepath or np.ndarray (N,), optional
+        Region-of-interest mask, nonzero where `data` is to be used. Default None
+    column : int or str, optional
+        Column of `data` to use. Default None, which uses the whole file
+    demean : bool, optional
+        Whether to subtract the mean before estimating the FWHM. Ignored if
+        `column` is given. Default True
     
     Returns
     -------
-    cost : float
-        If `return_cost`, returns maximum cost of kde fit.
     wavelength : float
-        Value for full-width half-maximum of `data`.
+        Twice the full-width half-maximum of `data`.
 
     Notes
     -----
@@ -990,36 +992,33 @@ def find_wavelength(surface, data, roi=None, column=None, demean=True):
     variogram calculation in :func:`eigenstrapping.fit.surface_fit()`
 
     """
-    data = dataio(data)
-    tmpf = tempfile.NamedTemporaryFile(suffix='.func.gii').name
-    metric = nib.GiftiImage()
-    metric.add_gifti_data_array(nib.gifti.gifti.GiftiDataArray(data.astype(np.float32)))
-    nib.save(metric, tmpf)
+    def save_metric(array, fname):
+        metric = nib.GiftiImage()
+        for column_data in np.atleast_2d(np.asarray(array).astype(np.float32).T):
+            metric.add_gifti_data_array(nib.gifti.gifti.GiftiDataArray(column_data))
+        nib.save(metric, fname)
+        return fname
 
-    if roi is not None:
-        roistr = '-roi {roi}'
-    else:
-        roistr = ''
+    with tempfile.TemporaryDirectory() as tmpdir:
+        # `dataio` reads only the first column of a GIFTI file
+        if column is not None and is_string_like(data) and str(data).endswith('.gii'):
+            metric_file = str(data)
+        else:
+            metric_file = save_metric(dataio(data), os.path.join(tmpdir, 'data.func.gii'))
+        cmd = ['wb_command', '-metric-estimate-fwhm', str(surface), metric_file]
+        if roi is not None:
+            if not is_string_like(roi):
+                roi = save_metric(roi, os.path.join(tmpdir, 'roi.func.gii'))
+            cmd += ['-roi', str(roi)]
+        if column is not None:
+            cmd += ['-column', str(column)]
+        else:
+            cmd += ['-whole-file']
+            if demean is True:
+                cmd += ['-demean']
+        output = subprocess.check_output(cmd).splitlines()
 
-    if column is not None:
-        colstr = '-column {column}'
-        wholestr = ''
-    else:
-        colstr = ''
-        wholestr = '-whole-file'
-    
-    if demean is True:
-        destr = '-demean'
-    else:
-        destr = ''
-
-    cmd = f'wb_command -metric-estimate-fwhm {surface} {tmpf} {roistr} {colstr} {wholestr} {destr}'
-    output = subprocess.check_output(cmd, shell="True")
-    output = output.splitlines()
-
-    os.unlink(tmpf)
-
-    return 2*np.pi*float(output[0].decode('ascii').split(' ')[1])
+    return 2*float(output[0].decode('ascii').split(' ')[1])
 
 def truncate_emodes(surface, data, emodes, evals, 
                     mask=None, ret_fwhm=False, find_group_only=False,
@@ -1030,9 +1029,9 @@ def truncate_emodes(surface, data, emodes, evals,
     heuristic to assist the end-user with number of mode selection.
     How it works is it finds the first eigenvalue such that:
 
-                2 * pi
-        argmin(--------) <=  2*fwhm
-                 lam
+                 2 * pi
+        argmin(-----------) <=  2*fwhm
+                sqrt(lam)
     
     Actually truncates at the number of *whole* groups that include
     this eigenvalue or smaller, corresponding to larger wavelengths.
@@ -1055,40 +1054,37 @@ def truncate_emodes(surface, data, emodes, evals,
 
     Parameters
     ----------
-    data : np.ndarray or str to filepath (N,)
-        Surface data to find FWHM
-    surface : nib.GiftiImage like or filepath
+    surface : str to filepath
         Surface for `data`. Must have coordinates of shape (N, 3)
-    mask : np.ndarray or str to filepath (N,), optional
+    data : np.ndarray (N,)
+        Surface data to find FWHM
+    emodes : np.ndarray (N, M)
+        Eigenmodes, without the constant mode
+    evals : np.ndarray (M,)
+        Eigenvalues corresponding to `emodes`
+    mask : np.ndarray (N,), optional
         Mask for values in `data` to include e.g. non-medial wall
         vertices. Default None
-    ns : int, optional
-        Number of samples for random sampling. Default 100
-    knn : int, optional
-        Number of neighbors to calculate FWHM. Default 100
-    seed : None or int or np.random.RandomState, optional
-        Seed for random number generation. Default None
     ret_fwhm : bool, optional
-        If True, returns estimated `fwhm`.
-        Default False
+        If True, also returns `fwhm`. Default False
     find_group_only : bool, optional
         If True, this function does not truncate `emodes` and `evals`,
         and only returns the group number that contains the eigenvalue
         where the above equation is true.
-    per_spectra : None or float, optional
-        If True, truncates `emodes` and `evals` at whole number of groups
-        with `per_spectrum`
+    per_spectrum : None or float, optional
+        If given, truncates `emodes` and `evals` at the whole number of groups
+        that contain this fraction of the modal power spectrum
     
     Returns
     -------
-    emodes_truncated, evals_truncated : np.ndarrays
-        Eigenmodes and corresponding eigenvalues as whole groups
-        with higher or equal wavelengths to the smallest `fwhm` in `data`.
+    fwhm : float
+        Twice the full-width half-maximum of `data`. Only returned, and
+        returned first, if `ret_fwhm` is True. Exclusive with `per_spectrum`.
+    evals_truncated, emodes_truncated : np.ndarrays
+        Eigenvalues and corresponding eigenmodes as whole groups
+        with higher or equal wavelengths to twice the FWHM of `data`.
         Group number to truncate `emodes` and `evals` at is rounded to nearest
         group with full membership.
-    fwhm : float
-        Value for full-width half-maximum of `data`. Only returned
-        if `ret_fwhm` is True. Exclusive with `per_spectra`.
     group : int
         Eigengroup number (zero-indexed)
 
@@ -1119,11 +1115,16 @@ def truncate_emodes(surface, data, emodes, evals,
             return evals_truncated, emodes_truncated
         
 
-    fwhm = find_wavelength(surface, data, demean=False)
+    if mask is not None:
+        mask = np.asarray(mask, dtype=bool)
+        data = np.where(mask, dataio(data), 0.0)
+
+    fwhm = find_wavelength(surface, data, roi=mask, demean=False)
     
     j = 0
-    while j <= len(groups):
-        for k in range(j):
+    while j < len(groups):
+        # testing only the first j modes rounds to the nearest whole group
+        for k in range(min(j, len(groups[j]))):
             l = 2*np.pi/np.sqrt(evals[groups[j]][k])
             if l <= fwhm:
                 if find_group_only:
@@ -1156,23 +1157,21 @@ def gen_eigensamples(emodes, evals, mask=None, n_rotate=1000, num_modes=100, che
         eigenvalues corresponding to `emodes`
     n_rotate : int, optional
         number of permutations to compute. Default 1000
-    check_duplicates: bool, optional
-        Whether to check for and attempt to avoid duplicate resamplings. A
-        warnings will be raised if duplicates cannot be avoided. Setting to
-        True may increase the runtime of this function! Default: True    
+    check_duplicates : bool, optional
+        Not used
     seed : None or int or np.random.RandomState, optional
-        seed for random number generation. Default None
+        Random seed, or generator to draw from. Default None
     method : {'original', 'vasa', 'hungarian'}, optional
-        Method by which to match non- and rotated coordinates. Default: 'original'
-    verbose : bool, optional
-        Whether to print occasional status messages. Default: False
-    return_cost : bool, optional
-        Whether to return cost array (specified as Euclidean distance) for each
-        coordinate for each rotation Default: True
+        How each vertex is assigned a vertex of the rotated modes: the nearest
+        one ('original'), or a different one for each vertex, chosen in turn
+        ('vasa') or to minimize the total distance ('hungarian').
+        Default 'original'
+    n_jobs : int, optional
+        Number of parallel workers. Default 1
         
     Returns
     -------
-    samples : np.ndarray of ints of shape (`n_rotate`, N, M)
+    samples : np.ndarray of ints of shape (`n_rotate`, N, n_groups)
         nearest neighbor remapping matrix
 
     """
@@ -1197,6 +1196,8 @@ def gen_eigensamples(emodes, evals, mask=None, n_rotate=1000, num_modes=100, che
     # generate resampled modes and fill indexing array
     def _gen_method(emodes_masked, evals, groups, method='original', seed=0):
         resampled = np.zeros((len(emodes_masked), len(groups)), dtype='int32')
+        # one random stream per surrogate, so that groups rotate independently
+        seed = check_random_state(seed)
         for j in range(len(groups)):
             group = emodes_masked[:, groups[j]] / np.sqrt(evals[groups[j]])
             rot = indirect_method(len(groups[j]), seed=seed)
@@ -1231,12 +1232,13 @@ def gen_eigensamples(emodes, evals, mask=None, n_rotate=1000, num_modes=100, che
 
         return resampled
 
+    seeds = seed.randint(np.iinfo(np.int32).max, size=n_rotate)
     eigen_spins = Parallel(n_jobs=n_jobs)(
         delayed(_gen_method)(
-            emodes_masked, evals, groups, method, seed=n) for n in putils.trange(n_rotate)
+            emodes_masked, evals, groups, method, seed=seeds[n]) for n in putils.trange(n_rotate)
     )
 
-    return np.asarray(eigen_spins).squeeze()
+    return np.asarray(eigen_spins)
 
 def spin_modes(emodes, evals, mask=None, n_rotate=1000, eigen_spins=None, num_modes=100, **kwargs):
     """
@@ -1252,19 +1254,10 @@ def spin_modes(emodes, evals, mask=None, n_rotate=1000, eigen_spins=None, num_mo
         eigenvalues corresponding to `emodes`
     n_rotate : int, optional
         number of permutations to compute. Default 1000
-    check_duplicates: bool, optional
-        Whether to check for and attempt to avoid duplicate resamplings. A
-        warnings will be raised if duplicates cannot be avoided. Setting to
-        True may increase the runtime of this function! Default: True    
-    seed : None or int or np.random.RandomState, optional
-        seed for random number generation. Default None
-    method : {'original', 'vasa', 'hungarian'}, optional
-        Method by which to match non- and rotated coordinates. Default: 'original'
-    verbose : bool, optional
-        Whether to print occasional status messages. Default: False
-    return_cost : bool, optional
-        Whether to return cost array (specified as Euclidean distance) for each
-        coordinate for each rotation Default: True
+    eigen_spins : np.ndarray of shape (`n_rotate`, N, n_groups), optional
+        Output of :func:`gen_eigensamples`, which is called if this is not given
+    kwargs
+        Other arguments of :func:`gen_eigensamples`
         
     Returns
     -------

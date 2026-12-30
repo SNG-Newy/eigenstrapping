@@ -19,3 +19,17 @@ def test_gpd_inference_tail_selection():
 
     result = stats.gpd_inference(perms, stat=stat, per=per)
     assert np.isclose(result, expected)
+
+
+def test_pearsonr_leaves_out_nans_for_each_pair():
+    rng = np.random.default_rng(0)
+    X, Y = rng.normal(size=(4, 50)), rng.normal(size=(2, 50))
+    X[1, 3] = Y[0, 7] = np.nan
+
+    expected = np.empty((4, 2))
+    for i, x in enumerate(X):
+        for j, y in enumerate(Y):
+            ok = ~np.isnan(x + y)
+            expected[i, j] = sstats.pearsonr(x[ok], y[ok])[0]
+
+    np.testing.assert_allclose(stats.pearsonr(X, Y), expected, atol=1e-12)

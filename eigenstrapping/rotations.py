@@ -29,7 +29,8 @@ def indirect_method(n, seed=None):
     # Compute the QR decomposition
 
     if n < 2:
-        return rs.normal(size=(n, n))
+        # the only rotations of a single mode are +1 and -1
+        return rs.choice([-1., 1.], size=(n, n))
     rotate = special_ortho_group.rvs(dim=n, random_state=rs)
     
     return rotate
@@ -48,6 +49,8 @@ def rotate_matrix(M, method='indirect', seed=None):
         'indirect' refers to the Householder QR decomposition method [2],
         while 'direct' refers to the method of selecting random points
         on the unit n-sphere directly as in [3]. The default is 'indirect'.
+    seed : None or int or np.random.RandomState, optional
+        Seed for random number generation. Default None
 
     Returns
     -------
@@ -71,13 +74,47 @@ def rotate_matrix(M, method='indirect', seed=None):
         M_rotated = np.dot(M, rot)
     
     elif method == 'direct':
-        rot = direct_method(n)
+        rot = direct_method(n, seed=seed)
         M_rotated = np.dot(M, rot)
     
     else:
         raise ValueError("Method must be one of 'indirect' or 'direct'")
         
     return M_rotated
+    
+def rotate_coefficients(coeffs, groups, scale, seed=None):
+    """
+    Rotate the coefficients of a map within each eigengroup.
+    
+    Dividing the modes of a group by `scale`, rotating them and multiplying
+    them by `scale` again gives the new modes ``emodes / scale @ R * scale``.
+    The map they make with the original coefficients is the same as the map the
+    original modes make with the coefficients ``R @ (scale * coeffs) / scale``.
+    Only the second needs no operation on the vertices, so it is much faster.
+
+    Parameters
+    ----------
+    coeffs : np.ndarray of shape (n_modes,)
+        Coefficients of the map
+    groups : list of np.ndarray
+        Indices of the modes in each eigengroup
+    scale : np.ndarray of shape (n_modes,)
+        Scale of each mode, the square root of its rescaled eigenvalue
+    seed : None or int or np.random.RandomState, optional
+        Seed for random number generation. Default None
+
+    Returns
+    -------
+    rotated : np.ndarray of shape (n_modes,)
+        Coefficients of the surrogate map
+
+    """
+    rs = check_random_state(seed)
+    rotated = np.zeros_like(coeffs)
+    for g in groups:
+        rotated[g] = indirect_method(len(g), seed=rs) @ (scale[g] * coeffs[g]) / scale[g]
+    
+    return rotated
     
 class RotationMatrix:
     """

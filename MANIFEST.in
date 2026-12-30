@@ -1,4 +1,4 @@
-include README.rst LICENSE
+include README.rst LICENSE NOTICE.md
 recursive-include eigenstrapping/datasets *
 include eigenstrapping/datasets/osf.json
 exclude *egg-info* dist __pycache__ 

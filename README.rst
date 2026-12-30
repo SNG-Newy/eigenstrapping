@@ -36,6 +36,24 @@ Features
 - A growing library of eigenmodes of standard surfaces and surface densities (fsaverage, fsLR)
 - Cortical and subcortical null models for assessing statistical correspondence between brain maps
 - Generation of geometric eigenmodes on user-derived surfaces
+- Checks on the assumptions of a test: whether a map is homogeneous
+  (``SurfaceEigenstrapping.homogeneity_test``), and a p-value that holds if either map is modelled
+  correctly (``eigenstrapping.stats.compare_maps_both``)
+
+When is the test exact?
+-----------------------
+
+Eigenstrapped surrogates are exchangeable with the observed map if and only if its scaled
+coefficients are rotationally invariant within each eigengroup. The test is then exact for any
+statistic, without assuming normality. In practice this means that the variance and smoothness of
+the map should not differ systematically between regions. Only the map being randomised has to
+meet this condition.
+
+The proofs are written in `Lean 4 <https://lean-lang.org/>`_, which checks every step, and are in
+`lean-pkg <https://github.com/SNG-Newy/eigenstrapping/tree/main/lean-pkg>`_. The
+`README <https://github.com/SNG-Newy/eigenstrapping/blob/main/lean-pkg/README.md>`_ there lists
+what is and is not proved, and how to build it. The Python package does not need Lean.
+
 
 Installation Guide
 ------------------
@@ -114,8 +132,10 @@ And if you use the Heat Kernel for Geodesics method in ``eigenstrapping.geometry
 License information
 -------------------
 
-This work is licensed under a
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License ``cc-by-nc-sa``.
-The full license can be found in the
-`LICENSE <https://github.com/SNG-newy/eigenstrapping/blob/main/
-/LICENSE>`_ file in the ``eigenstrapping`` distribution.
+``eigenstrapping``, including its documentation and the Lean proofs, is licensed under the
+Creative Commons Attribution-NonCommercial 4.0 International License (``CC BY-NC 4.0``).
+The full text is in the `LICENSE <https://github.com/SNG-Newy/eigenstrapping/blob/main/LICENSE>`_ file.
+
+Some functions come from other projects and stay under the licenses of those projects, which are
+listed in `NOTICE.md <https://github.com/SNG-Newy/eigenstrapping/blob/main/NOTICE.md>`_. The example
+data stay under the terms of their sources.
