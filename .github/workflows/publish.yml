@@ -1,0 +1,60 @@
+# Uploads each published release to PyPI. PyPI must list this repository, this file
+# and the environment "pypi" as a trusted publisher, so no password or token is needed.
+# Pull requests that change the packaging only build it.
+
+name: publish
+
+on:
+  release:
+    types: [ "published" ]
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - .github/workflows/publish.yml
+      - MANIFEST.in
+      - pyproject.toml
+      - setup.py
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+          ls -l dist
+      - name: Check that the version matches the tag
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test -f "dist/eigenstrapping-${TAG#v}-py3-none-any.whl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
