@@ -811,6 +811,36 @@ def calc_surface_eigenmodes(surface_input_filename, mask_input, save_cut=False, 
         
     return evals, emodes_reshaped
 
+def surface_mass_matrix(vertices, faces, mask=None):
+    """
+    Mass matrix of a surface. The modes from :func:`calc_surface_eigenmodes`
+    are orthonormal with respect to it, i.e. ``emodes.T @ mass @ emodes`` is the
+    identity. They are not orthogonal if every vertex counts equally.
+
+    Parameters
+    ----------
+    vertices : np.ndarray of shape (n_vertices, 3)
+        Coordinates of the vertices
+    faces : np.ndarray of shape (n_faces, 3)
+        Vertices of each triangle
+    mask : np.ndarray of shape (n_vertices,), optional
+        True or 1 for the vertices that the modes were calculated on. Default
+        is all vertices.
+
+    Returns
+    -------
+    mass : scipy.sparse.csc_matrix of shape (n_masked, n_masked)
+        Mass matrix of the vertices in `mask`, in mm^2
+
+    """
+    if mask is None:
+        mask = np.ones(len(vertices))
+    mask = np.asarray(mask, dtype=bool)
+    faces = faces[mask[faces].all(axis=1)]
+    mass = Solver.fem_tria_mass(TriaMesh(np.asarray(vertices, dtype=float), faces))
+    
+    return mass[mask][:, mask]
+
 def _surface_mask(surf, mask, use_cell=False):
     """Selection fo points or cells meeting some criteria.
 
@@ -1021,7 +1051,7 @@ def find_wavelength(surface, data, roi=None, column=None, demean=True):
 
 def truncate_emodes(surface, data, emodes, evals, 
                     mask=None, ret_fwhm=False, find_group_only=False,
-                    per_spectrum=None):
+                    per_spectrum=None, mass=None, demean=True):
     """
     Uses the estimation of full-width half-maximum to truncate the
     number of eigenmodes to use for surrogate generation. Provides a
@@ -1073,6 +1103,12 @@ def truncate_emodes(surface, data, emodes, evals,
     per_spectrum : None or float, optional
         If given, truncates `emodes` and `evals` at the whole number of groups
         that contain this fraction of the modal power spectrum
+    mass : sparse matrix, optional
+        Mass matrix of the vertices in `mask`, used to calculate the modal power
+        spectrum. See :func:`surface_mass_matrix`. Default is least squares.
+    demean : bool, optional
+        Whether to subtract the mean of `data` before the modal power spectrum
+        is calculated. Default True
     
     Returns
     -------
@@ -1098,7 +1134,8 @@ def truncate_emodes(surface, data, emodes, evals,
     """
     groups = _get_eigengroups(emodes)
     if per_spectrum is not None:
-        coeffs = eigen_decomposition(data[mask], emodes[mask])
+        masked = data[mask] - np.mean(data[mask]) if demean else data[mask]
+        coeffs = eigen_decomposition(masked, emodes[mask], 'matrix' if mass is None else 'mass', mass)
         power = np.abs(coeffs)**2
         normed_power = power/np.sum(power)
         total_power = 0.0

@@ -106,6 +106,7 @@ Reference API
    eigenstrapping.geometry.create_temp_surface
    eigenstrapping.geometry.calc_eig
    eigenstrapping.geometry.calc_surface_eigenmodes
+   eigenstrapping.geometry.surface_mass_matrix
    eigenstrapping.geometry.load_mesh
    eigenstrapping.geometry.compute_normals
    eigenstrapping.geometry.inflate_mesh

@@ -17,7 +17,8 @@ from .geometry import (calc_surface_eigenmodes,
                        make_tetra,
                        spin_single,
                        gen_eigensamples,
-                       truncate_emodes)
+                       truncate_emodes,
+                       surface_mass_matrix)
 
 import copy
 
@@ -45,6 +46,7 @@ global methods
 methods = [
     'matrix',
     'regression',
+    'mass',
     ]
 
 def eigengroup_wavelength(mode, radius=60.0, group=False):
@@ -275,8 +277,12 @@ class SurfaceEigenstrapping:
         default None.
         
     decomp_method : str, optional
-        method of calculation of coefficients: 'matrix', 'matrix_separate', 
-        'regression'.
+        method of calculation of coefficients: 'matrix', 'regression' or
+        'mass'. 'matrix' and 'regression' are two ways of doing ordinary least
+        squares, as in the published method. 'mass' weights the fit with the
+        mass matrix of the surface, in which the modes are orthonormal. The
+        coefficients then do not depend on which other modes are used, or on
+        the mean of `data`. Requires `surface`.
         
         The default is 'matrix'.
         
@@ -324,6 +330,13 @@ class SurfaceEigenstrapping:
         ``evals**(-s)``, that value of `s` gives every rescaled coefficient in
         a group the same variance, which the rotations assume.
         
+    demean : bool, optional
+        Whether to subtract the mean of `data` before the coefficients are
+        calculated. The modes leave out the constant mode, so otherwise least
+        squares fits part of the mean with the other modes. The surrogates keep
+        the mean of `data` either way. Default True. False is the behaviour of
+        earlier versions.
+        
     Raises
     ------
     ValueError : Inappropriate inputs
@@ -336,7 +349,7 @@ class SurfaceEigenstrapping:
                  truncate_modes=False, ret_fwhm=False, truncate_args=None, 
                  save_rotations=False, parcellation=None, 
                  normalize=True, use_nn=False, nn_method='original', 
-                 eigen_perms=None, rescale_exponent=1.0):
+                 eigen_perms=None, rescale_exponent=1.0, demean=True):
         
         # initialization of variables
         self.surface_file = self.surface = None
@@ -373,6 +386,7 @@ class SurfaceEigenstrapping:
         self.save_rotations = save_rotations
         self.parcellation = parcellation
         self.normalize = normalize
+        self.demean = demean
         self.truncate_modes = truncate_modes
         self.use_nn = use_nn
         self.nn_method = nn_method
@@ -391,7 +405,9 @@ class SurfaceEigenstrapping:
             if self.decomp_method in methods:
                 self.method = self.decomp_method
             else:
-                raise ValueError("Eigenmode decomposition method must be 'matrix' or 'regression'")
+                raise ValueError("Eigenmode decomposition method must be 'matrix', 'regression' or 'mass'")
+            if self.method == 'mass' and self.surface is None:
+                raise ValueError("`surface` must be given if `decomp_method` is 'mass'")
         
         # mask out medial wall
         if self.medial is None:
@@ -460,12 +476,16 @@ class SurfaceEigenstrapping:
         self.data_no_mwall = self.data # deepcopy original data so it's not modified
         self.data_no_mwall = self.data[self.medial_wall]
 
+        self.mass = None
+        if self.method == 'mass':
+            self.mass = surface_mass_matrix(*self.surface, mask=self.medial_wall)
+
         # truncate eigenmodes at nearest eigengroup
         if self.truncate_modes:
             if self.surface is None:
                 raise ValueError('in order to estimate the FWHM of data re:\n'
                                  'number of modes (groups) to use, surface geometry must be given.')
-            truncated = truncate_emodes(self.surface_file, self.data, self.emodes, self.evals, mask=self.medial_wall, ret_fwhm=True, **(self.truncate_args or {}))
+            truncated = truncate_emodes(self.surface_file, self.data, self.emodes, self.evals, mask=self.medial_wall, ret_fwhm=True, mass=self.mass, **{'demean': self.demean, **(self.truncate_args or {})})
             # `fwhm` is not returned when truncating by `per_spectrum`
             if len(truncated) == 3:
                 self.fwhm = truncated[0]
@@ -476,8 +496,9 @@ class SurfaceEigenstrapping:
         self._emodes = self._emodes[self.medial_wall]
         
         # try initial modes given
+        self.data_mean = self.data_no_mwall.mean() if self.demean else 0.0
         self.coeffs = self.eigen_decomposition(method=self.method)
-        self.reconstructed_data = self.coeffs @ self._emodes.T
+        self.reconstructed_data = self.coeffs @ self._emodes.T + self.data_mean
         self.reconstructed_data = self.reconstructed_data.squeeze()
         self.residuals = self.data_no_mwall - self.reconstructed_data
         
@@ -639,7 +660,7 @@ class SurfaceEigenstrapping:
         -----------
         method : string
             method of calculation of coefficients: 'matrix', 'matrix_separate', 
-            'regression'
+            'regression' or 'mass'
         
         Returns:
         -------
@@ -647,10 +668,11 @@ class SurfaceEigenstrapping:
          coefficient values
         
         """
-        if self.parcellation:
-            return eigen_decomposition(self.data_no_mwall, self._emodes, method='regression')
+        data = self.data_no_mwall - self.data_mean
+        if self.parcellation and method != 'mass':
+            return eigen_decomposition(data, self._emodes, method='regression')
         
-        return eigen_decomposition(self.data_no_mwall, self._emodes, method=method).squeeze()
+        return eigen_decomposition(data, self._emodes, method=method, mass=self.mass).squeeze()
     
     def shuffle_modes(self, emodes):
         return self._rs.permutation(emodes)
@@ -873,7 +895,9 @@ class SurfaceEigenstrapping:
         """
         
         # compute power spectrum = eval^2
-        coeffs = eigen_decomposition(data, self._emodes)
+        if self.demean:
+            data = data - np.mean(data)
+        coeffs = eigen_decomposition(data, self._emodes, method=self.method, mass=self.mass)
         power = np.abs(coeffs)**2
         normalized_power = power/np.sum(power)
         
@@ -1027,7 +1051,8 @@ class VolumetricEigenstrapping:
         
     decomp_method : str, optional
         method of calculation of coefficients: 'matrix', 'matrix_separate', 
-        'regression'.
+        'regression'. 'mass' is only for surfaces, since voxels have equal
+        volumes.
         
         The default is 'matrix'.
         
@@ -1049,6 +1074,12 @@ class VolumetricEigenstrapping:
         ``scikit-sparse`` and ``libsuitesparse-dev`` to be installed. See 
         https://github.com/scikit-sparse/scikit-sparse for more information.
         
+    demean : bool, optional
+        Whether to subtract the mean of `data` before the coefficients are
+        calculated, and add it back to the surrogates. See
+        :class:`SurfaceEigenstrapping`. Default True. False is the behaviour of
+        earlier versions.
+        
     Raises
     ------
     ValueError : Inappropriate inputs
@@ -1059,11 +1090,13 @@ class VolumetricEigenstrapping:
                  normalization=None, normalization_factor=None, evals=None,
                  emodes=None, num_modes=200, seed=None, decomp_method='matrix', 
                  randomize=False, resample=True, n_jobs=1, permute=False,
-                 verbose=True):
+                 verbose=True, demean=True):
         
         # checks
         if not is_string_like(volume):
             raise ValueError('Input volume must be filename')
+        if decomp_method == 'mass':
+            raise ValueError("`decomp_method='mass'` is only available for surfaces")
         self.voldir, self.nifti_input_tail = os.path.split(volume)
         self.nifti_input_main, self.nifti_input_ext = os.path.splitext(self.nifti_input_tail)
         if is_string_like(data):
@@ -1165,12 +1198,13 @@ class VolumetricEigenstrapping:
         # reconstruct data in tetrahedral space
         #self.tetra_data = self.project_to_tetra(self.tetra, self.masked_data)
         self._emodes = self.resample_data(self.emodes, method='nearest', vector=True)
-        self.coeffs = eigen_decomposition(self.masked_data, self._emodes, method=self.method)
-        self.reconstructed_data = self.coeffs @ self._emodes.T
+        self.data_mean = self.masked_data.mean() if demean else 0.0
+        self.coeffs = eigen_decomposition(self.masked_data - self.data_mean, self._emodes, method=self.method)
+        self.reconstructed_data = self.coeffs @ self._emodes.T + self.data_mean
         self.reconstructed_data = self.reconstructed_data.squeeze()
         self.residuals = self.masked_data - self.reconstructed_data
         
-        self.psd = compute_psd(self.masked_data, self._emodes)
+        self.psd = compute_psd(self.masked_data - self.data_mean, self._emodes)
         # inner products of the modes, used to rotate the coefficients
         self._gram = self._emodes.T @ self._emodes
         # find eigengroups
@@ -1252,7 +1286,7 @@ class VolumetricEigenstrapping:
             for g in self.groups:
                 coeffs[g] = self._rs.permutation(coeffs[g])
                 
-        surrogate = self._emodes @ self._rotate_coeffs(coeffs)
+        surrogate = self._emodes @ self._rotate_coeffs(coeffs) + self.data_mean
         
         if self.resample:
             surrogate[surrogate.argsort()] = np.sort(self.reconstructed_data)
