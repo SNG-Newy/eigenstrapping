@@ -18,7 +18,7 @@
 - `stats.compare_maps_both`: the larger of the two p-values from randomising each map in turn. It is valid if either map is modelled correctly.
 - `rescale_exponent` in `SurfaceEigenstrapping`. The default of 1 is the published method.
 - `rotations.rotate_coefficients`: rotates coefficients within each eigengroup.
-- `lean-pkg`: proofs of the main theoretical results in Lean 4.
+- `lean-pkg`: proofs of the theoretical results in Lean 4. Its `README.md` lists each result, the theorem that proves it, and what is taken as given.
 
 ### Fixed
 

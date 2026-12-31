@@ -52,7 +52,7 @@ meet this condition.
 The proofs are written in `Lean 4 <https://lean-lang.org/>`_, which checks every step, and are in
 `lean-pkg <https://github.com/SNG-Newy/eigenstrapping/tree/main/lean-pkg>`_. The
 `README <https://github.com/SNG-Newy/eigenstrapping/blob/main/lean-pkg/README.md>`_ there lists
-what is and is not proved, and how to build it. The Python package does not need Lean.
+what is proved, what is taken as given, and how to build it. The Python package does not need Lean.
 
 
 Installation Guide
