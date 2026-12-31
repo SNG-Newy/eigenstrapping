@@ -252,6 +252,8 @@ def eigen_decomposition(data, eigenmodes, method='matrix', mass=None):
         if P > 1:
             for p in range(P):
                 coeffs[:, p] = np.linalg.solve((eigenmodes.T @ eigenmodes), (eigenmodes.T @ data[:, p]))
+        else:
+            coeffs = np.linalg.solve((eigenmodes.T @ eigenmodes), (eigenmodes.T @ data))
     elif method == 'regression':
         #print("Using regression method to reconstruct data")
         coeffs = np.zeros((M, P))

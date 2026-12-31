@@ -12,6 +12,8 @@
 - `geometry.gen_eigensamples` respects `seed` and uses a separate random stream for each surrogate.
 - `netneurotools` and `parspin` are no longer needed. Current versions of `netneurotools` do not have a module that both used, so `eigenstrapping` could not be imported after a new installation. `spatial.make_correlated_xy` gives the same vectors for the same seed, and warns if it cannot reach the requested correlation.
 - `neuromaps` 0.0.7 or later is needed, since earlier versions do not work with current versions of SciPy.
+- Amplitude adjustment in `VolumetricEigenstrapping` gives surrogates the values of the original map, as in the published method and `SurfaceEigenstrapping`. Before, they had the values of the map reconstructed from the modes, which has a lower variance. This changes surrogates made with the default options ([#15](https://github.com/SNG-Newy/eigenstrapping/issues/15)).
+- `permute` and `add_res` in `SurfaceEigenstrapping` add the residuals of the decomposition, as in the published method and `VolumetricEigenstrapping`. Since November 2024 they had added the difference between the map and the surrogate, so `add_res=True` returned the original map. Surrogates made without these options are the same ([#15](https://github.com/SNG-Newy/eigenstrapping/issues/15)).
 
 ### Added
 
@@ -35,6 +37,16 @@
 - `utils.get_schaefer` returns the 17-network atlas for `networks='17'`. Before, it always returned the 7-network atlas.
 - `datasets.txt2memmap` writes files that can be read with current versions of NumPy.
 - `fit.surface_fit` accepts the name of a file as `surrs`.
+- `VolumetricEigenstrapping`:
+  - `evals` and `emodes` can be given, `data` can be a `nibabel` image or an array, and `eigen_spectrum` and `surfplot` run.
+  - `label` can have more than one digit, or be a list if `aseg=True`.
+  - The four options for `normalization` rescale the eigenvalues and give the same surrogates. Before, 'number' and 'volume' put the modes on the wrong voxels, 'constant' did nothing and 'area' did not run.
+  - Data on a different grid from the ROI raises an error. Before, it printed a message and continued.
+  - `resample_data` accepts one map and keeps several maps separate, and `project_to_tetra` uses the coordinates of the mesh.
+  - `verbose=False` no longer turns off all later printing.
+  - `use_cholmod` can be set.
+- `geometry.make_tetra` accepts paths that contain spaces and files in the current folder.
+- `decomp_method='matrix_separate'` accepts one map. Before, all of its coefficients were zero.
 
 ### Rewritten
 
