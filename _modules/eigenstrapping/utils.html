@@ -303,7 +303,7 @@
     
 <div class="viewcode-block" id="eigen_decomposition">
 <a class="viewcode-back" href="../../generated/eigenstrapping.utils.eigen_decomposition.html#eigenstrapping.utils.eigen_decomposition">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">eigen_decomposition</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'matrix'</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">eigen_decomposition</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">eigenmodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'matrix'</span><span class="p">,</span> <span class="n">mass</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Decompose data using eigenmodes and calculate the coefficient of </span>
 <span class="sd">    contribution of each vector</span>
@@ -316,7 +316,11 @@
 <span class="sd">        N = number of vertices, M = number of eigenmodes</span>
 <span class="sd">    method : string</span>
 <span class="sd">        method of calculation of coefficients: 'matrix', 'matrix_separate', </span>
-<span class="sd">        'regression'</span>
+<span class="sd">        'regression' or 'mass'. The first three are ordinary least squares, in</span>
+<span class="sd">        which every vertex counts equally. 'mass' weights the fit with `mass`.</span>
+<span class="sd">    mass : np.ndarray or sparse matrix of shape (n_vertices, n_vertices), optional</span>
+<span class="sd">        Mass matrix of the surface, needed if `method` is 'mass'. See</span>
+<span class="sd">        :func:`eigenstrapping.geometry.surface_mass_matrix`</span>
 <span class="sd">    </span>
 <span class="sd">    Returns:</span>
 <span class="sd">    -------</span>
@@ -349,8 +353,15 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">lstsq</span><span class="p">(</span><span class="n">eigenmodes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
             
+    <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">'mass'</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">mass</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"`mass` must be given if `method` is 'mass'"</span><span class="p">)</span>
+        <span class="c1"># the left side is the identity for modes solved with the same matrix</span>
+        <span class="n">weighted</span> <span class="o">=</span> <span class="n">mass</span> <span class="o">@</span> <span class="n">eigenmodes</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">weighted</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">eigenmodes</span><span class="p">,</span> <span class="n">weighted</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">data</span><span class="p">)</span>
+            
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Accepted methods for decomposition are 'matrix', and 'regression'"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Accepted methods for decomposition are 'matrix', 'regression' and 'mass'"</span><span class="p">)</span>
                 
     <span class="k">return</span> <span class="n">coeffs</span></div>
 

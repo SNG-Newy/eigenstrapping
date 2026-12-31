@@ -109,7 +109,7 @@
 <h1>eigenstrapping.utils.eigen_decomposition<a class="headerlink" href="#eigenstrapping-utils-eigen-decomposition" title="Link to this heading"></a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="eigenstrapping.utils.eigen_decomposition">
-<span class="sig-prename descclassname"><span class="pre">eigenstrapping.utils.</span></span><span class="sig-name descname"><span class="pre">eigen_decomposition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eigenmodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/utils.html#eigen_decomposition"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.utils.eigen_decomposition" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">eigenstrapping.utils.</span></span><span class="sig-name descname"><span class="pre">eigen_decomposition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eigenmodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mass</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/utils.html#eigen_decomposition"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.utils.eigen_decomposition" title="Link to this definition"></a></dt>
 <dd><p>Decompose data using eigenmodes and calculate the coefficient of
 contribution of each vector</p>
 <section id="parameters">
@@ -120,7 +120,11 @@ contribution of each vector</p>
 <dt>eigenmodes<span class="classifier">np.ndarray of shape (n_vertices, M)</span></dt><dd><p>N = number of vertices, M = number of eigenmodes</p>
 </dd>
 <dt>method<span class="classifier">string</span></dt><dd><p>method of calculation of coefficients: ‘matrix’, ‘matrix_separate’,
-‘regression’</p>
+‘regression’ or ‘mass’. The first three are ordinary least squares, in
+which every vertex counts equally. ‘mass’ weights the fit with <cite>mass</cite>.</p>
+</dd>
+<dt>mass<span class="classifier">np.ndarray or sparse matrix of shape (n_vertices, n_vertices), optional</span></dt><dd><p>Mass matrix of the surface, needed if <cite>method</cite> is ‘mass’. See
+<a class="reference internal" href="eigenstrapping.geometry.surface_mass_matrix.html#eigenstrapping.geometry.surface_mass_matrix" title="eigenstrapping.geometry.surface_mass_matrix"><code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.geometry.surface_mass_matrix()</span></code></a></p>
 </dd>
 </dl>
 </section>

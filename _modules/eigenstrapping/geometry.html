@@ -910,6 +910,39 @@
     <span class="k">return</span> <span class="n">evals</span><span class="p">,</span> <span class="n">emodes_reshaped</span></div>
 
 
+<div class="viewcode-block" id="surface_mass_matrix">
+<a class="viewcode-back" href="../../generated/eigenstrapping.geometry.surface_mass_matrix.html#eigenstrapping.geometry.surface_mass_matrix">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">surface_mass_matrix</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Mass matrix of a surface. The modes from :func:`calc_surface_eigenmodes`</span>
+<span class="sd">    are orthonormal with respect to it, i.e. ``emodes.T @ mass @ emodes`` is the</span>
+<span class="sd">    identity. They are not orthogonal if every vertex counts equally.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    vertices : np.ndarray of shape (n_vertices, 3)</span>
+<span class="sd">        Coordinates of the vertices</span>
+<span class="sd">    faces : np.ndarray of shape (n_faces, 3)</span>
+<span class="sd">        Vertices of each triangle</span>
+<span class="sd">    mask : np.ndarray of shape (n_vertices,), optional</span>
+<span class="sd">        True or 1 for the vertices that the modes were calculated on. Default</span>
+<span class="sd">        is all vertices.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    mass : scipy.sparse.csc_matrix of shape (n_masked, n_masked)</span>
+<span class="sd">        Mass matrix of the vertices in `mask`, in mm^2</span>
+
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">))</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">faces</span> <span class="o">=</span> <span class="n">faces</span><span class="p">[</span><span class="n">mask</span><span class="p">[</span><span class="n">faces</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)]</span>
+    <span class="n">mass</span> <span class="o">=</span> <span class="n">Solver</span><span class="o">.</span><span class="n">fem_tria_mass</span><span class="p">(</span><span class="n">TriaMesh</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">faces</span><span class="p">))</span>
+    
+    <span class="k">return</span> <span class="n">mass</span><span class="p">[</span><span class="n">mask</span><span class="p">][:,</span> <span class="n">mask</span><span class="p">]</span></div>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_surface_mask</span><span class="p">(</span><span class="n">surf</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">use_cell</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Selection fo points or cells meeting some criteria.</span>
 
@@ -1120,7 +1153,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">truncate_emodes</span><span class="p">(</span><span class="n">surface</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">emodes</span><span class="p">,</span> <span class="n">evals</span><span class="p">,</span> 
                     <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ret_fwhm</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">find_group_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                    <span class="n">per_spectrum</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+                    <span class="n">per_spectrum</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mass</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">demean</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uses the estimation of full-width half-maximum to truncate the</span>
 <span class="sd">    number of eigenmodes to use for surrogate generation. Provides a</span>
@@ -1172,6 +1205,12 @@
 <span class="sd">    per_spectrum : None or float, optional</span>
 <span class="sd">        If given, truncates `emodes` and `evals` at the whole number of groups</span>
 <span class="sd">        that contain this fraction of the modal power spectrum</span>
+<span class="sd">    mass : sparse matrix, optional</span>
+<span class="sd">        Mass matrix of the vertices in `mask`, used to calculate the modal power</span>
+<span class="sd">        spectrum. See :func:`surface_mass_matrix`. Default is least squares.</span>
+<span class="sd">    demean : bool, optional</span>
+<span class="sd">        Whether to subtract the mean of `data` before the modal power spectrum</span>
+<span class="sd">        is calculated. Default True</span>
 <span class="sd">    </span>
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1197,7 +1236,8 @@
 <span class="sd">    """</span>
     <span class="n">groups</span> <span class="o">=</span> <span class="n">_get_eigengroups</span><span class="p">(</span><span class="n">emodes</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">per_spectrum</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">eigen_decomposition</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="n">emodes</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span>
+        <span class="n">masked</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span> <span class="k">if</span> <span class="n">demean</span> <span class="k">else</span> <span class="n">data</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">eigen_decomposition</span><span class="p">(</span><span class="n">masked</span><span class="p">,</span> <span class="n">emodes</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="s1">'matrix'</span> <span class="k">if</span> <span class="n">mass</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="s1">'mass'</span><span class="p">,</span> <span class="n">mass</span><span class="p">)</span>
         <span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">coeffs</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span>
         <span class="n">normed_power</span> <span class="o">=</span> <span class="n">power</span><span class="o">/</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">power</span><span class="p">)</span>
         <span class="n">total_power</span> <span class="o">=</span> <span class="mf">0.0</span>

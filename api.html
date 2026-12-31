@@ -84,6 +84,7 @@
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.create_temp_surface.html">eigenstrapping.geometry.create_temp_surface</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.calc_eig.html">eigenstrapping.geometry.calc_eig</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.calc_surface_eigenmodes.html">eigenstrapping.geometry.calc_surface_eigenmodes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.surface_mass_matrix.html">eigenstrapping.geometry.surface_mass_matrix</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.load_mesh.html">eigenstrapping.geometry.load_mesh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.compute_normals.html">eigenstrapping.geometry.compute_normals</a></li>
 <li class="toctree-l3"><a class="reference internal" href="generated/eigenstrapping.geometry.inflate_mesh.html">eigenstrapping.geometry.inflate_mesh</a></li>
@@ -274,28 +275,31 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.calc_surface_eigenmodes.html#eigenstrapping.geometry.calc_surface_eigenmodes" title="eigenstrapping.geometry.calc_surface_eigenmodes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.calc_surface_eigenmodes</span></code></a>(...)</p></td>
 <td><p>Main function to calculate the eigenmodes of a cortical surface with application of a mask (e.g., to remove the medial wall).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.load_mesh.html#eigenstrapping.geometry.load_mesh" title="eigenstrapping.geometry.load_mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.load_mesh</span></code></a>(mesh)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.surface_mass_matrix.html#eigenstrapping.geometry.surface_mass_matrix" title="eigenstrapping.geometry.surface_mass_matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.surface_mass_matrix</span></code></a>(...)</p></td>
+<td><p>Mass matrix of a surface.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.load_mesh.html#eigenstrapping.geometry.load_mesh" title="eigenstrapping.geometry.load_mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.load_mesh</span></code></a>(mesh)</p></td>
 <td><p>Mesh loader function.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.compute_normals.html#eigenstrapping.geometry.compute_normals" title="eigenstrapping.geometry.compute_normals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.compute_normals</span></code></a>(...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.compute_normals.html#eigenstrapping.geometry.compute_normals" title="eigenstrapping.geometry.compute_normals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.compute_normals</span></code></a>(...)</p></td>
 <td><p>Compute the normal for each vertex in the mesh.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.inflate_mesh.html#eigenstrapping.geometry.inflate_mesh" title="eigenstrapping.geometry.inflate_mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.inflate_mesh</span></code></a>(*[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.inflate_mesh.html#eigenstrapping.geometry.inflate_mesh" title="eigenstrapping.geometry.inflate_mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.inflate_mesh</span></code></a>(*[, ...])</p></td>
 <td><p>Inflate the mesh using Connectome Workbench <cite>surface-inflation</cite></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.nearest_neighbor.html#eigenstrapping.geometry.nearest_neighbor" title="eigenstrapping.geometry.nearest_neighbor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.nearest_neighbor</span></code></a>(P, X)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.nearest_neighbor.html#eigenstrapping.geometry.nearest_neighbor" title="eigenstrapping.geometry.nearest_neighbor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.nearest_neighbor</span></code></a>(P, X)</p></td>
 <td><p>Find the one-nearest neighbors of vertices in points <cite>P</cite> on another surface <cite>X</cite> using Delaunay triangulation and KDTree query.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.calc_volume.html#eigenstrapping.geometry.calc_volume" title="eigenstrapping.geometry.calc_volume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.calc_volume</span></code></a>(...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.calc_volume.html#eigenstrapping.geometry.calc_volume" title="eigenstrapping.geometry.calc_volume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.calc_volume</span></code></a>(...)</p></td>
 <td><p>Calculate the physical volume of the ROI in the nifti file.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.normalize_vtk.html#eigenstrapping.geometry.normalize_vtk" title="eigenstrapping.geometry.normalize_vtk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.normalize_vtk</span></code></a>(tet, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.normalize_vtk.html#eigenstrapping.geometry.normalize_vtk" title="eigenstrapping.geometry.normalize_vtk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.normalize_vtk</span></code></a>(tet, ...)</p></td>
 <td><p>Normalize tetrahedral surface.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.geodesic_distmat.html#eigenstrapping.geometry.geodesic_distmat" title="eigenstrapping.geometry.geodesic_distmat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.geodesic_distmat</span></code></a>(surface)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.geodesic_distmat.html#eigenstrapping.geometry.geodesic_distmat" title="eigenstrapping.geometry.geodesic_distmat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.geodesic_distmat</span></code></a>(surface)</p></td>
 <td><p>Compute geodesic distance using the heat diffusion method built into LaPy</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.euclidean_distmat.html#eigenstrapping.geometry.euclidean_distmat" title="eigenstrapping.geometry.euclidean_distmat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.euclidean_distmat</span></code></a>(mesh)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/eigenstrapping.geometry.euclidean_distmat.html#eigenstrapping.geometry.euclidean_distmat" title="eigenstrapping.geometry.euclidean_distmat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eigenstrapping.geometry.euclidean_distmat</span></code></a>(mesh)</p></td>
 <td><p>Calculates Euclidean distance matrix of the mesh in <cite>mesh</cite></p></td>
 </tr>
 </tbody>

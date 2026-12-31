@@ -1,0 +1,12 @@
+﻿eigenstrapping.geometry.surface_mass_matrix
+===========================================
+
+.. currentmodule:: eigenstrapping.geometry
+
+.. autofunction:: surface_mass_matrix
+
+.. .. include:: modules/eigenstrapping.geometry.surface_mass_matrix.examples
+
+.. raw:: html
+
+    <div style='clear:both'></div>
