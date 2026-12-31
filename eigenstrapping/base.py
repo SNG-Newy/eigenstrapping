@@ -201,11 +201,11 @@ class SurfaceEigenstrapping:
             coefficients and keeping the original eigenmodes. This is how it
             is computed, as it is much faster. The new eigenmodes themselves
             are given by `generate(output_modes=True)`
-        - resamples the null data by performing rank-ordering to replicate
-            the reconstructed data term, then adds the noise term back into the
-            null data to produce a surrogate that replicates the original
-            variance of the empirical data.
+        - replaces the values of the null data with those of the original data
+            in the same rank order (amplitude adjustment)
             * True is default behavior. If you wish to turn off, pass `resample=False`
+        - adds the residuals of the decomposition, if `add_res=True`, or in
+            random order, if `permute=True`
     
     References
     ----------
@@ -297,6 +297,16 @@ class SurfaceEigenstrapping:
         least-squares error to reconstruct surrogates. Results in better
         randomization of surrogates at the cost of poorer replication of
         empirical spatial autocorrelation.
+        
+    permute : bool, optional
+        Set whether to add the residuals of the decomposition (`data` minus its
+        reconstruction from the modes) to the surrogates in random order, after
+        amplitude adjustment. Default False
+        
+    add_res : bool, optional
+        As `permute`, but with the residuals in their original places, so that
+        surrogates correlate with `data` and each other. Ignored if `permute`
+        is True. Default False
     
     find_optimal : bool, optional
         Overrides `evals` and `emodes` if "True". Computes a large amount
@@ -615,13 +625,12 @@ class SurfaceEigenstrapping:
             shift = np.nanmin(data) - sf * np.nanmin(surr_no_mwall)
             surr_no_mwall = surr_no_mwall * sf + shift
         
-        # now add the residuals of the original data
-        residuals = data - surr_no_mwall
+        # now add the residuals of the decomposition
         if self.permute:
-            surr_no_mwall += self._rs.permutation(residuals)
+            surr_no_mwall += self._rs.permutation(self.residuals)
             
         if self.add_res:
-            surr_no_mwall += residuals
+            surr_no_mwall += self.residuals
 
         # else: # force match the minima
         #     indices = np.nonzero(surr_no_mwall)[0]  # Indices where s is non-zero

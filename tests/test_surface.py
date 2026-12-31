@@ -171,6 +171,21 @@ def test_rotated_coefficients_match_rotated_modes_volume(sphere):
     assert np.allclose(eig.generate(), modes @ eig.coeffs + 3)
 
 
+@pytest.mark.parametrize('options', [{}, {'resample': False}])
+def test_residuals_are_those_of_the_decomposition(sphere, options):
+    kwargs, _, degree = sphere
+    rng = np.random.default_rng(0)
+    noise = 0.02 * rng.standard_normal(len(kwargs['emodes']))
+    data = make_map(kwargs['emodes'], degree, rng) + noise
+    plain, permuted, added = [SurfaceEigenstrapping(data, seed=5, **more, **options, **kwargs)(n=3)
+                              for more in ({}, {'permute': True}, {'add_res': True})]
+    modes = np.c_[np.ones(len(data)), kwargs['emodes']]
+    residuals = data - modes @ np.linalg.lstsq(modes, data, rcond=None)[0]
+    assert np.allclose(added - plain, residuals)
+    assert np.allclose(np.sort(permuted - plain), np.sort(residuals))
+    assert not np.allclose(permuted - plain, residuals)
+
+
 def test_homogeneity_test(sphere):
     kwargs, xyz, degree = sphere
     rng = np.random.default_rng(3)
