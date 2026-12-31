@@ -5,7 +5,7 @@
 ### Changed
 
 - The licence is CC BY-NC 4.0 for the whole repository. Before, `LICENSE` had the text of GPLv3, `README.rst` named CC BY-NC-SA 4.0 and `pyproject.toml` named BSD. `NOTICE.md` lists the code that comes from other projects.
-- Surrogates are made by rotating the coefficients of the map instead of the modes. The same rotations give the same surrogate, and generating a surrogate is 9 to 31 times faster (9,354 vertices, 99 to 2,499 modes).
+- Surrogates are made by rotating the coefficients of the map instead of the modes. The same rotations give the same surrogate, and generating a surrogate is 7 to 29 times faster (9,354 vertices, 99 to 2,499 modes).
 - `SurfaceEigenstrapping` and `VolumetricEigenstrapping` subtract the mean of the map before they calculate its coefficients, and the surrogates keep the mean. The modes leave out the constant mode, so least squares had fitted part of the mean with the other modes. Results for maps with a mean of zero are the same. In simulations with a mean of 5 SD, the false positive rate at a nominal 0.05 was 0.38 before and 0.07 now. `demean=False` gives the earlier behaviour.
 - `geometry.find_wavelength` returns 2 × FWHM, the rule in the published supplement. It had returned 2π × FWHM since November 2024, which keeps fewer modes. This affects results that used `truncate_modes=True`, `truncate_emodes` or `find_wavelength`.
 - `seed` now also controls the rotations in `SurfaceEigenstrapping` and `VolumetricEigenstrapping`. Before, it did not, so surrogates from a given seed will differ from earlier versions.
