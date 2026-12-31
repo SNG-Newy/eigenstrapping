@@ -200,7 +200,8 @@ theorem null_mean (u w : Vec n) : ∫ R, ip (rot R u) w ∂(rotLaw n) = 0 := by
   unfold ip rot rotLaw
   have hi : ∀ j, Integrable (fun R : Rotations n => (mat (R j).1 *ᵥ u j) ⬝ᵥ w j)
       (Measure.pi fun j => haarProb (groupRot (n j))) := fun j =>
-    integrable_comp_eval (X := fun j => groupRot (n j)) (i := j) (f := fun R : groupRot (n j) => (mat R.1 *ᵥ u j) ⬝ᵥ w j)
+    integrable_comp_eval (X := fun j => groupRot (n j)) (i := j)
+      (f := fun R : groupRot (n j) => (mat R.1 *ᵥ u j) ⬝ᵥ w j)
       (integrable_of_continuous (continuous_finsetSum _ fun i _ =>
         (continuous_rot (u j) i).mul continuous_const))
   rw [integral_finsetSum _ fun j _ => hi j]
