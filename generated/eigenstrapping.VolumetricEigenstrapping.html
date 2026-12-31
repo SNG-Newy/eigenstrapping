@@ -100,7 +100,7 @@
 <h1>eigenstrapping.VolumetricEigenstrapping<a class="headerlink" href="#eigenstrapping-volumetriceigenstrapping" title="Link to this heading"></a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="eigenstrapping.VolumetricEigenstrapping">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">eigenstrapping.</span></span><span class="sig-name descname"><span class="pre">VolumetricEigenstrapping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">volume</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aseg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalization</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalization_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emodes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decomp_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">randomize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">demean</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#VolumetricEigenstrapping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.VolumetricEigenstrapping" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">eigenstrapping.</span></span><span class="sig-name descname"><span class="pre">VolumetricEigenstrapping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">volume</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aseg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalization</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normalization_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emodes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decomp_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'matrix'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">randomize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_jobs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">demean</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_cholmod</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/base.html#VolumetricEigenstrapping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.VolumetricEigenstrapping" title="Link to this definition"></a></dt>
 <dd><p>Compute the eigenmodes and eigenvalues of the volume in <cite>volume</cite> and
 resample the hypersphere bounded by the eigengroups contained within <cite>emodes</cite>,
 to reconstruct the data using coefficients conditioned on the original data
@@ -180,10 +180,13 @@ are given by <cite>generate(output_modes=True)</cite></p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>resamples the null data by performing rank-ordering to replicate</dt><dd><p>the reconstructed data term, then adds the noise term back into the
-null data to produce a surrogate that replicates the original
-variance of the empirical data.
+<dt>replaces the values of the null data with those of the original data</dt><dd><p>in the same rank order (amplitude adjustment)
 * Default behavior. Set <cite>resample=False</cite> to not do it.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt>adds the residuals of the decomposition in random order, if</dt><dd><p><cite>permute=True</cite></p>
 </dd>
 </dl>
 </li>
@@ -221,10 +224,12 @@ is extracted using FreeSurfer or fslmaths if <code class="docutils literal notra
 <dd class="field-even"><p>str to image</p>
 </dd>
 <dt class="field-odd">param data<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Filename of empirical data to resample</p>
+<dd class="field-odd"><p>Empirical data to resample. An image, or the filename of one, must have
+the same grid and affine as <cite>volume</cite>. A vector, or a text file with
+one, must have one value for each voxel of the ROI.</p>
 </dd>
 <dt class="field-even">type data<span class="colon">:</span></dt>
-<dd class="field-even"><p>str to image or str to text file</p>
+<dd class="field-even"><p>str, np.ndarray or nibabel image</p>
 </dd>
 <dt class="field-odd">param label<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Label of value in <code class="docutils literal notranslate"><span class="pre">volume</span></code> for ROI extraction. If default None, volume
@@ -246,6 +251,29 @@ details about labeling). Default is False</p>
 <dt class="field-even">type aseg<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, optional</p>
 </dd>
+<dt class="field-odd">param norm_file<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Filename of the FreeSurfer “norm.mgz” file, used to correct the topology
+of the ROI if <cite>aseg</cite> is True. Default is None</p>
+</dd>
+<dt class="field-even">type norm_file<span class="colon">:</span></dt>
+<dd class="field-even"><p>str, optional</p>
+</dd>
+<dt class="field-odd">param normalization<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Rescale the tetrahedral mesh before the eigenmodes are computed, so that
+its size is 1 in the units chosen: ‘number’ (of voxels), ‘volume’,
+‘area’ (of its outer surface) or ‘constant’ (a volume of
+<cite>normalization_factor</cite>). This changes the eigenvalues, but not the
+surrogates. Default is None</p>
+</dd>
+<dt class="field-even">type normalization<span class="colon">:</span></dt>
+<dd class="field-even"><p>str, optional</p>
+</dd>
+<dt class="field-odd">param normalization_factor<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Volume used if <cite>normalization</cite> is ‘constant’. Default is None</p>
+</dd>
+<dt class="field-even">type normalization_factor<span class="colon">:</span></dt>
+<dd class="field-even"><p>float, optional</p>
+</dd>
 <dt class="field-odd">param evals<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Eigenvalues corresponding to the number of eigenmodes n in <cite>emodes</cite>.
 Default is None</p>
@@ -255,16 +283,19 @@ Default is None</p>
 </dd>
 <dt class="field-odd">param emodes<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Eigenmodes that are the solution to the generalized eigenvalue problem
-or Helmholtz equation in the Laplace-Beltrami operator of the volume
-(must be in tetrahedral space). Default is None</p>
+or Helmholtz equation in the Laplace-Beltrami operator of the volume.
+They must be on the vertices of the tetrahedral mesh of <cite>volume</cite> (see
+<code class="xref py py-func docutils literal notranslate"><span class="pre">eigenstrapping.geometry.make_tetra()</span></code>), without the constant mode,
+as in the attributes <code class="docutils literal notranslate"><span class="pre">evals</span></code> and <code class="docutils literal notranslate"><span class="pre">emodes</span></code> of this class.
+Default is None</p>
 </dd>
 <dt class="field-even">type emodes<span class="colon">:</span></dt>
 <dd class="field-even"><p>np.ndarray of shape (n_vertices, n), optional</p>
 </dd>
 <dt class="field-odd">param num_modes<span class="colon">:</span></dt>
-<dd class="field-odd"><p>If <cite>evals</cite> and <cite>emodes</cite> are not given, then they are computed on the
-surface given in <cite>surface</cite>. This variable controls how many modes
-to compute. Cannot exceed the number of vertices after tetrahedral
+<dd class="field-odd"><p>Number of modes to compute, including the constant mode, which is then
+removed. If <cite>evals</cite> and <cite>emodes</cite> are given, the first <cite>num_modes</cite> of
+them are used. Cannot exceed the number of vertices after tetrahedral
 resampling of <code class="docutils literal notranslate"><span class="pre">volume</span></code>.
 Default is 200.</p>
 </dd>
@@ -303,6 +334,13 @@ empirical spatial autocorrelation.</p>
 <dt class="field-even">type randomize<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, optional</p>
 </dd>
+<dt class="field-odd">param permute<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Set whether to add the residuals of the decomposition to the surrogates
+in random order. Default False</p>
+</dd>
+<dt class="field-even">type permute<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool, optional</p>
+</dd>
 <dt class="field-odd">param n_jobs<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Number of workers to use for parallelization. Default 1.</p>
 </dd>
@@ -326,6 +364,12 @@ earlier versions.</p>
 <dt class="field-even">type demean<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, optional</p>
 </dd>
+<dt class="field-odd">param verbose<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Print the output of the external programs. Default True</p>
+</dd>
+<dt class="field-even">type verbose<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool, optional</p>
+</dd>
 </dl>
 <p>:raises ValueError : Inappropriate inputs:</p>
 <dl class="py method">
@@ -336,7 +380,8 @@ earlier versions.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>nifti_volume</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Filename of input volume in nifti format</p></li>
-<li><p><strong>label</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Label value for input ROI in <code class="docutils literal notranslate"><span class="pre">nifti_volume</span></code></p></li>
+<li><p><strong>label</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em> of </em><em>ints</em><em>, </em><em>optional</em>) – Label value(s) for input ROI in <code class="docutils literal notranslate"><span class="pre">nifti_volume</span></code>. Default is the label
+of this instance</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -419,7 +464,7 @@ Returns fig and ax handles from matplotlib.pyplot for further use.</p>
 <dd class="field-odd"><p><strong>output_modes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Output resampled modes for debugging. The default is False</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>(n,)</strong> – Surrogate data in tetrahedral space</p>
+<dd class="field-even"><p><strong>(n,)</strong> – Surrogate data, with one value for each voxel of the ROI</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -463,12 +508,13 @@ aseg.nii.gz (post-FS preprocessing).</p></li>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tetra</strong> (<em>lapy compatible object</em>) – Loaded vtk object corresponding to a surface tetrahedral mesh</p></li>
-<li><p><strong>normalization_type</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Type of normalization. The default is None.</p></li>
+<li><p><strong>normalization_type</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Type of normalization. See <a class="reference internal" href="#eigenstrapping.VolumetricEigenstrapping" title="eigenstrapping.VolumetricEigenstrapping"><code class="xref py py-class docutils literal notranslate"><span class="pre">VolumetricEigenstrapping</span></code></a>.
+The default is None.</p></li>
 <li><p><strong>normalization_factor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Factor to be used in “constant” normalization. The default is None.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>tetra_norm</strong> – Loaded vtk object corresponding to normalized tetrahedral surface</p>
+<dd class="field-even"><p><strong>tetra_norm</strong> – New object corresponding to normalized tetrahedral surface</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>lapy compatible object</p>
@@ -484,12 +530,12 @@ aseg.nii.gz (post-FS preprocessing).</p></li>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tetra</strong> (<em>lapy compatible object</em>) – Loaded object corresponding to tetrahedral surface.</p></li>
-<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>xx</em><em>, </em><em>yy</em><em>, </em><em>zz</em><em>)</em>) – Data to project to tetrahedral surface with values inside ROI.</p></li>
-<li><p><strong>interpolation</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Interpolation kind. Default is ‘linear’</p></li>
+<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_voxels</em><em>,</em><em>) or </em><em>(</em><em>xx</em><em>, </em><em>yy</em><em>, </em><em>zz</em><em>)</em>) – Data to project to tetrahedral surface, as the values inside the ROI
+or a whole volume.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>tetra_data</strong> – Resampled data</p>
+<dd class="field-even"><p><strong>tetra_data</strong> – Resampled data, from the nearest voxel in the ROI</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray of shape (number of tetra points,)</p>
@@ -504,17 +550,18 @@ aseg.nii.gz (post-FS preprocessing).</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_tetra_points</em><em>, </em><em>N</em><em>)</em>) – Data to resample</p></li>
+<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_tetra_points</em><em>,</em><em>) or </em><em>(</em><em>n_tetra_points</em><em>, </em><em>N</em><em>)</em>) – Data to resample</p></li>
 <li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Interpolation method for <code class="docutils literal notranslate"><span class="pre">scipy.interpolate.griddata</span></code>.
 The default is ‘linear’.</p></li>
 <li><p><strong>vector</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Resample data to masked vector (values inside ROI only). Default False</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>resampled_data</strong> – Data in volumetric space.</p>
+<dd class="field-even"><p><strong>resampled_data</strong> – Data in volumetric space, or of shape (n_voxels,) or (n_voxels, N)
+if <cite>vector</cite> is True.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>np.ndarray of shape (A,B,C,N)</p>
+<dd class="field-odd"><p>np.ndarray of shape (A,B,C) or (A,B,C,N)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -544,7 +591,8 @@ surfaces.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_vertices</em><em>,</em><em>)</em>) – Volumetric data projected to tetrahedral mesh. See self.project_to_tetra().</p></li>
+<li><p><strong>data</strong> (<em>np.ndarray</em><em> of </em><em>shape</em><em> (</em><em>n_voxels</em><em>,</em><em>) or </em><em>(</em><em>xx</em><em>, </em><em>yy</em><em>, </em><em>zz</em><em>)</em>) – Data to plot on the outer surface of the ROI, such as
+<code class="docutils literal notranslate"><span class="pre">masked_data</span></code> or a surrogate.</p></li>
 <li><p><strong>view</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>pair</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – Specify which direction to place camera and view from. See
 <code class="docutils literal notranslate"><span class="pre">nilearn.plotting.plot_surf()</span></code> for accepted strings. If pair of
 float, must be a list or tuple of (elevation, azimuthal) of angles

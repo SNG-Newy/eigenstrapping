@@ -83,6 +83,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">shlex</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">nibabel</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -391,54 +392,35 @@
 <span class="sd">        Multiple labels given but aseg not passed.</span>
 
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-        <span class="n">enablePrint</span><span class="p">()</span>
-        <span class="n">func</span> <span class="o">=</span> <span class="n">_print</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">blockPrint</span><span class="p">()</span>
-        <span class="n">func</span> <span class="o">=</span> <span class="n">_suppress</span>
+    <span class="n">func</span> <span class="o">=</span> <span class="n">_print</span> <span class="k">if</span> <span class="n">verbose</span> <span class="k">else</span> <span class="n">_suppress</span>
     
-    <span class="n">voldir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span>
     <span class="n">tmpf</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">NamedTemporaryFile</span><span class="p">(</span><span class="n">suffix</span><span class="o">=</span><span class="s1">'.mgz'</span><span class="p">)</span>
     <span class="n">tmpf</span> <span class="o">=</span> <span class="n">tmpf</span><span class="o">.</span><span class="n">name</span>
     
-    <span class="n">multiple</span> <span class="o">=</span> <span class="kc">False</span>
-    
-    <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'1'</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="o">==</span> <span class="nb">list</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">multiple</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="n">tmp_label</span> <span class="o">=</span> <span class="s1">' '</span>
-        <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">label</span><span class="p">)):</span>
-            <span class="n">tmp_label</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">[</span><span class="n">idx</span><span class="p">]))</span>
-        
-        <span class="n">label</span> <span class="o">=</span> <span class="n">tmp_label</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
-        
-    <span class="k">if</span> <span class="n">aseg</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">multiple</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">'Multiple label values given, aseg must be passed'</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">label</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">aseg</span> <span class="ow">is</span> <span class="kc">False</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">'Multiple label values given, aseg must be passed'</span><span class="p">)</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">)</span>
     
     <span class="c1"># binarize first</span>
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_binarize --i '</span> <span class="o">+</span> <span class="n">volume</span> <span class="o">+</span> <span class="s1">' --match '</span> <span class="o">+</span> <span class="n">label</span> <span class="o">+</span> <span class="s1">' --o '</span> <span class="o">+</span> <span class="n">tmpf</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_binarize --i '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' --match '</span> <span class="o">+</span> <span class="n">label</span> <span class="o">+</span> <span class="s1">' --o '</span> <span class="o">+</span> <span class="n">tmpf</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
     <span class="c1"># pass norm for pretess</span>
     <span class="k">if</span> <span class="n">aseg</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">and</span> <span class="n">norm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_pretess '</span> <span class="o">+</span> <span class="n">tmpf</span> <span class="o">+</span> <span class="s1">' 1 '</span> <span class="o">+</span> <span class="n">norm</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">tmpf</span>
+        <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_pretess '</span> <span class="o">+</span> <span class="n">tmpf</span> <span class="o">+</span> <span class="s1">' 1 '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">norm</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">tmpf</span>
         <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
     <span class="c1"># run marching cubes</span>
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_mc '</span> <span class="o">+</span> <span class="n">tmpf</span> <span class="o">+</span> <span class="s1">' 1 '</span> <span class="o">+</span> <span class="n">voldir</span> <span class="o">+</span> <span class="s1">'/tmp_surface.vtk'</span>
+    <span class="n">tmp_surface</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">volume</span><span class="p">)),</span> <span class="s1">'tmp_surface.vtk'</span><span class="p">)</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mri_mc '</span> <span class="o">+</span> <span class="n">tmpf</span> <span class="o">+</span> <span class="s1">' 1 '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tmp_surface</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
     <span class="n">geo_file</span> <span class="o">=</span> <span class="n">volume</span> <span class="o">+</span> <span class="s1">'.geo'</span>
     <span class="n">tria_file</span> <span class="o">=</span> <span class="n">volume</span> <span class="o">+</span> <span class="s1">'.vtk'</span>
     <span class="n">tetra_file</span> <span class="o">=</span> <span class="n">volume</span> <span class="o">+</span> <span class="s1">'.tetra.vtk'</span>
     
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mv -f '</span> <span class="o">+</span> <span class="n">voldir</span> <span class="o">+</span> <span class="s1">'/tmp_surface.vtk '</span> <span class="o">+</span> <span class="n">tria_file</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mv -f '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tmp_surface</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tria_file</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s1">'True'</span><span class="p">)</span>
     
     <span class="n">file</span> <span class="o">=</span> <span class="n">tria_file</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
@@ -453,13 +435,13 @@
         <span class="n">writer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s1">'Volume(1) = </span><span class="si">{1}</span><span class="s1">;</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
         <span class="n">writer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s1">'Physical Volume(1) = </span><span class="si">{1}</span><span class="s1">;</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
         
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'gmsh -3 -o '</span> <span class="o">+</span> <span class="n">tetra_file</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">geo_file</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'gmsh -3 -o '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tetra_file</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">geo_file</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s2">"sed 's/double/float/g;s/UNSTRUCTURED_GRID/POLYDATA/g;s/CELLS/POLYGONS/g;/CELL_TYPES/,$d' "</span> <span class="o">+</span> <span class="n">tetra_file</span> <span class="o">+</span> <span class="s2">" &gt; "</span> <span class="o">+</span> <span class="n">tetra_file</span> <span class="o">+</span> <span class="s2">"'_fixed'"</span>            
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s2">"sed 's/double/float/g;s/UNSTRUCTURED_GRID/POLYDATA/g;s/CELLS/POLYGONS/g;/CELL_TYPES/,$d' "</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tetra_file</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" &gt; "</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tetra_file</span> <span class="o">+</span> <span class="s1">'_fixed'</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
-    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mv -f '</span> <span class="o">+</span> <span class="n">tetra_file</span> <span class="o">+</span> <span class="s1">'_fixed '</span> <span class="o">+</span> <span class="n">tetra_file</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="s1">'mv -f '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tetra_file</span> <span class="o">+</span> <span class="s1">'_fixed'</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">tetra_file</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="s2">"True"</span><span class="p">)</span>
     
     <span class="c1"># remove auxiliary files</span>

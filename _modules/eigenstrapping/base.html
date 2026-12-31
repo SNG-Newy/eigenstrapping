@@ -99,11 +99,13 @@
                        <span class="n">surface_mass_matrix</span><span class="p">)</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">nullcontext</span><span class="p">,</span> <span class="n">redirect_stdout</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">StringIO</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">cm</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nilearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span><span class="p">,</span> <span class="n">masking</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nilearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dataio</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_string_like</span><span class="p">,</span> <span class="n">dataio</span><span class="p">,</span> <span class="n">load_surface</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parallel</span><span class="p">,</span> <span class="n">delayed</span>
@@ -279,11 +281,11 @@
 <span class="sd">            coefficients and keeping the original eigenmodes. This is how it</span>
 <span class="sd">            is computed, as it is much faster. The new eigenmodes themselves</span>
 <span class="sd">            are given by `generate(output_modes=True)`</span>
-<span class="sd">        - resamples the null data by performing rank-ordering to replicate</span>
-<span class="sd">            the reconstructed data term, then adds the noise term back into the</span>
-<span class="sd">            null data to produce a surrogate that replicates the original</span>
-<span class="sd">            variance of the empirical data.</span>
+<span class="sd">        - replaces the values of the null data with those of the original data</span>
+<span class="sd">            in the same rank order (amplitude adjustment)</span>
 <span class="sd">            * True is default behavior. If you wish to turn off, pass `resample=False`</span>
+<span class="sd">        - adds the residuals of the decomposition, if `add_res=True`, or in</span>
+<span class="sd">            random order, if `permute=True`</span>
 <span class="sd">    </span>
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -375,6 +377,16 @@
 <span class="sd">        least-squares error to reconstruct surrogates. Results in better</span>
 <span class="sd">        randomization of surrogates at the cost of poorer replication of</span>
 <span class="sd">        empirical spatial autocorrelation.</span>
+<span class="sd">        </span>
+<span class="sd">    permute : bool, optional</span>
+<span class="sd">        Set whether to add the residuals of the decomposition (`data` minus its</span>
+<span class="sd">        reconstruction from the modes) to the surrogates in random order, after</span>
+<span class="sd">        amplitude adjustment. Default False</span>
+<span class="sd">        </span>
+<span class="sd">    add_res : bool, optional</span>
+<span class="sd">        As `permute`, but with the residuals in their original places, so that</span>
+<span class="sd">        surrogates correlate with `data` and each other. Ignored if `permute`</span>
+<span class="sd">        is True. Default False</span>
 <span class="sd">    </span>
 <span class="sd">    find_optimal : bool, optional</span>
 <span class="sd">        Overrides `evals` and `emodes` if "True". Computes a large amount</span>
@@ -695,13 +707,12 @@
             <span class="n">shift</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">-</span> <span class="n">sf</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">surr_no_mwall</span><span class="p">)</span>
             <span class="n">surr_no_mwall</span> <span class="o">=</span> <span class="n">surr_no_mwall</span> <span class="o">*</span> <span class="n">sf</span> <span class="o">+</span> <span class="n">shift</span>
         
-        <span class="c1"># now add the residuals of the original data</span>
-        <span class="n">residuals</span> <span class="o">=</span> <span class="n">data</span> <span class="o">-</span> <span class="n">surr_no_mwall</span>
+        <span class="c1"># now add the residuals of the decomposition</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">permute</span><span class="p">:</span>
-            <span class="n">surr_no_mwall</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rs</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">residuals</span><span class="p">)</span>
+            <span class="n">surr_no_mwall</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rs</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">residuals</span><span class="p">)</span>
             
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_res</span><span class="p">:</span>
-            <span class="n">surr_no_mwall</span> <span class="o">+=</span> <span class="n">residuals</span>
+            <span class="n">surr_no_mwall</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">residuals</span>
 
         <span class="c1"># else: # force match the minima</span>
         <span class="c1">#     indices = np.nonzero(surr_no_mwall)[0]  # Indices where s is non-zero</span>
@@ -1076,11 +1087,11 @@
 <span class="sd">            coefficients and keeping the original eigenmodes. This is how it</span>
 <span class="sd">            is computed, as it is much faster. The new eigenmodes themselves</span>
 <span class="sd">            are given by `generate(output_modes=True)`</span>
-<span class="sd">        - resamples the null data by performing rank-ordering to replicate</span>
-<span class="sd">            the reconstructed data term, then adds the noise term back into the</span>
-<span class="sd">            null data to produce a surrogate that replicates the original</span>
-<span class="sd">            variance of the empirical data.</span>
+<span class="sd">        - replaces the values of the null data with those of the original data</span>
+<span class="sd">            in the same rank order (amplitude adjustment)</span>
 <span class="sd">            * Default behavior. Set `resample=False` to not do it.</span>
+<span class="sd">        - adds the residuals of the decomposition in random order, if </span>
+<span class="sd">            `permute=True`</span>
 <span class="sd">    </span>
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1116,8 +1127,10 @@
 <span class="sd">        are those commonly accepted by nibabel (see nibabel file types). Volume</span>
 <span class="sd">        is extracted using FreeSurfer or fslmaths if ``aseg`` is not passed.</span>
 <span class="sd">        </span>
-<span class="sd">    data : str to image or str to text file</span>
-<span class="sd">        Filename of empirical data to resample</span>
+<span class="sd">    data : str, np.ndarray or nibabel image</span>
+<span class="sd">        Empirical data to resample. An image, or the filename of one, must have</span>
+<span class="sd">        the same grid and affine as `volume`. A vector, or a text file with</span>
+<span class="sd">        one, must have one value for each voxel of the ROI.</span>
 <span class="sd">        </span>
 <span class="sd">    label : int or list of ints or array of ints, optional</span>
 <span class="sd">        Label of value in ``volume`` for ROI extraction. If default None, volume</span>
@@ -1133,19 +1146,36 @@
 <span class="sd">        to make the left striatum. See the FreeSurferColorLUT.txt for more</span>
 <span class="sd">        details about labeling). Default is False</span>
 <span class="sd">        </span>
+<span class="sd">    norm_file : str, optional</span>
+<span class="sd">        Filename of the FreeSurfer "norm.mgz" file, used to correct the topology</span>
+<span class="sd">        of the ROI if `aseg` is True. Default is None</span>
+<span class="sd">        </span>
+<span class="sd">    normalization : str, optional</span>
+<span class="sd">        Rescale the tetrahedral mesh before the eigenmodes are computed, so that</span>
+<span class="sd">        its size is 1 in the units chosen: 'number' (of voxels), 'volume',</span>
+<span class="sd">        'area' (of its outer surface) or 'constant' (a volume of</span>
+<span class="sd">        `normalization_factor`). This changes the eigenvalues, but not the</span>
+<span class="sd">        surrogates. Default is None</span>
+<span class="sd">        </span>
+<span class="sd">    normalization_factor : float, optional</span>
+<span class="sd">        Volume used if `normalization` is 'constant'. Default is None</span>
+<span class="sd">        </span>
 <span class="sd">    evals : np.ndarray of shape (n,), optional</span>
 <span class="sd">        Eigenvalues corresponding to the number of eigenmodes n in `emodes`.</span>
 <span class="sd">        Default is None</span>
 <span class="sd">        </span>
 <span class="sd">    emodes : np.ndarray of shape (n_vertices, n), optional</span>
 <span class="sd">        Eigenmodes that are the solution to the generalized eigenvalue problem</span>
-<span class="sd">        or Helmholtz equation in the Laplace-Beltrami operator of the volume</span>
-<span class="sd">        (must be in tetrahedral space). Default is None</span>
+<span class="sd">        or Helmholtz equation in the Laplace-Beltrami operator of the volume.</span>
+<span class="sd">        They must be on the vertices of the tetrahedral mesh of `volume` (see</span>
+<span class="sd">        :func:`eigenstrapping.geometry.make_tetra`), without the constant mode,</span>
+<span class="sd">        as in the attributes ``evals`` and ``emodes`` of this class.</span>
+<span class="sd">        Default is None</span>
 <span class="sd">        </span>
 <span class="sd">    num_modes : int, optional</span>
-<span class="sd">        If `evals` and `emodes` are not given, then they are computed on the</span>
-<span class="sd">        surface given in `surface`. This variable controls how many modes</span>
-<span class="sd">        to compute. Cannot exceed the number of vertices after tetrahedral</span>
+<span class="sd">        Number of modes to compute, including the constant mode, which is then</span>
+<span class="sd">        removed. If `evals` and `emodes` are given, the first `num_modes` of</span>
+<span class="sd">        them are used. Cannot exceed the number of vertices after tetrahedral</span>
 <span class="sd">        resampling of ``volume``.</span>
 <span class="sd">        Default is 200.</span>
 <span class="sd">    </span>
@@ -1170,6 +1200,10 @@
 <span class="sd">        randomization of surrogates at the cost of poorer replication of</span>
 <span class="sd">        empirical spatial autocorrelation.</span>
 <span class="sd">    </span>
+<span class="sd">    permute : bool, optional</span>
+<span class="sd">        Set whether to add the residuals of the decomposition to the surrogates</span>
+<span class="sd">        in random order. Default False</span>
+<span class="sd">    </span>
 <span class="sd">    n_jobs : int, optional</span>
 <span class="sd">        Number of workers to use for parallelization. Default 1.</span>
 <span class="sd">        </span>
@@ -1184,6 +1218,9 @@
 <span class="sd">        :class:`SurfaceEigenstrapping`. Default True. False is the behaviour of</span>
 <span class="sd">        earlier versions.</span>
 <span class="sd">        </span>
+<span class="sd">    verbose : bool, optional</span>
+<span class="sd">        Print the output of the external programs. Default True</span>
+<span class="sd">        </span>
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError : Inappropriate inputs</span>
@@ -1194,54 +1231,41 @@
                  <span class="n">normalization</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">normalization_factor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">evals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">emodes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_modes</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">decomp_method</span><span class="o">=</span><span class="s1">'matrix'</span><span class="p">,</span> 
                  <span class="n">randomize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">resample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">permute</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                 <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">demean</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                 <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">demean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">use_cholmod</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
         
         <span class="c1"># checks</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">is_string_like</span><span class="p">(</span><span class="n">volume</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Input volume must be filename'</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">decomp_method</span> <span class="o">==</span> <span class="s1">'mass'</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"`decomp_method='mass'` is only available for surfaces"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">evals</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">emodes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'`evals` and `emodes` must be given together'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">normalization</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">normalization</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">norm_types</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Normalization type must be "area", "constant", "volume", or "number"'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">normalization</span> <span class="o">==</span> <span class="s1">'constant'</span> <span class="ow">and</span> <span class="n">normalization_factor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Normalization type of "constant" but no factor given'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">voldir</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nifti_input_tail</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">nifti_input_main</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nifti_input_ext</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nifti_input_tail</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">is_string_like</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">data_input_head</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_input_tail</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">data_input_main</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_input_ext</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data_input_tail</span><span class="p">)</span>
        
         <span class="bp">self</span><span class="o">.</span><span class="n">volume</span> <span class="o">=</span> <span class="n">volume</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">roi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">affine</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="o">.</span><span class="n">affine</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logical_not</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logical_or</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
-                                            <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="p">)))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">apply_affine</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">)))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">use_cholmod</span> <span class="o">=</span> <span class="kc">False</span>
-                     
-        <span class="k">if</span> <span class="n">is_string_like</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_input_ext</span> <span class="o">==</span> <span class="s1">'.txt'</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">loadtxt</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span> <span class="o">=</span> <span class="n">masking</span><span class="o">.</span><span class="n">unmask</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data_array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="p">)</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">Nifti1Image</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data_array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">affine</span><span class="p">):</span>
-                        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Input volume and input data must have the same affine transformation (i.e., be in the same space'</span><span class="p">)</span>
-                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
-            
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
-                    <span class="n">new_data</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">Nifti1Image</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()[:,:,:,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">new_data</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span> <span class="o">=</span> <span class="n">masking</span><span class="o">.</span><span class="n">unmask</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="p">)</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()</span>
-            
+        <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">label</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">aseg</span> <span class="o">=</span> <span class="n">aseg</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">norm</span> <span class="o">=</span> <span class="n">norm_file</span>
-        <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">label</span> <span class="o">=</span> <span class="mi">1</span>
-            
-        <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">=</span> <span class="n">label</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">roi_number</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_vol</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calc_volume</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'No voxels of the input volume are labelled </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">yy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">zz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">apply_affine</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span><span class="p">))</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_data</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">Nifti1Image</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data_array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span>
+        
         <span class="bp">self</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">decomp_method</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_rs</span> <span class="o">=</span> <span class="n">check_random_state</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">randomize</span> <span class="o">=</span> <span class="n">randomize</span>
@@ -1249,58 +1273,37 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">permute</span> <span class="o">=</span> <span class="n">permute</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_jobs</span> <span class="o">=</span> <span class="n">n_jobs</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">=</span> <span class="n">verbose</span>
-        
-        <span class="c1"># prepare data and masking</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">==</span><span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">yy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">zz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span>
-        
-        <span class="k">if</span> <span class="n">normalization</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">normalization</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">norm_types</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Normalization type must be "area", "constant", "volume", or "number"'</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">normalization</span> <span class="o">==</span> <span class="s1">'constant'</span> <span class="ow">and</span> <span class="n">normalization_factor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Normalization type of "constant" but no factor given'</span><span class="p">)</span>
-        
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_cholmod</span> <span class="o">=</span> <span class="n">use_cholmod</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">norm_type</span> <span class="o">=</span> <span class="n">normalization</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">norm_factor</span> <span class="o">=</span> <span class="n">normalization_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span> <span class="o">=</span> <span class="n">num_modes</span>
         
-        <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_array</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span>
-        
-        
-        <span class="c1"># prepare tetra surface</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">tetra_file</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">make_tetra</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">verbose</span><span class="p">)</span>
-        
-        <span class="bp">self</span><span class="o">.</span><span class="n">points</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">4</span><span class="p">])</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">points</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xx</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">points</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">yy</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">points</span><span class="p">[:,</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">zz</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">points</span><span class="p">[:,</span><span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-        
-        <span class="c1"># get transform matrix</span>
+        <span class="c1"># transform from voxels to the space of the tetrahedral mesh</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">T</span> <span class="o">=</span> <span class="n">get_tkrvox2ras</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ROI</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get_zooms</span><span class="p">())</span>
-        
-        <span class="c1"># apply transform</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">points</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inds_all</span> <span class="o">+</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="p">)),))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">points_trans</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">points</span><span class="p">))</span>
-        
-        <span class="c1"># load surface</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">tetra</span> <span class="o">=</span> <span class="n">TetMesh</span><span class="o">.</span><span class="n">read_vtk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra_file</span><span class="p">)</span>
         
         <span class="c1"># calculate number and volume</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">roi_number</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_volume</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calc_volume</span><span class="p">()</span>
         
-        <span class="c1"># normalize surface</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">tetra_norm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalize_vtk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm_factor</span><span class="p">)</span>
-        
-        <span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span> <span class="o">=</span> <span class="n">num_modes</span>
-        
-        <span class="k">if</span> <span class="n">emodes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">evals</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calc_volume_eigenmodes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra_norm</span><span class="p">,</span> 
-                                        <span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_cholmod</span><span class="p">)</span>
-            <span class="c1"># remove zeroth mode</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">evals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evals</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span>
+        <span class="k">with</span> <span class="n">nullcontext</span><span class="p">()</span> <span class="k">if</span> <span class="n">verbose</span> <span class="k">else</span> <span class="n">redirect_stdout</span><span class="p">(</span><span class="n">StringIO</span><span class="p">()):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tetra_file</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">make_tetra</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="n">aseg</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">aseg</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">verbose</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tetra</span> <span class="o">=</span> <span class="n">TetMesh</span><span class="o">.</span><span class="n">read_vtk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra_file</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tetra_norm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalize_vtk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm_factor</span><span class="p">)</span>
+            
+            <span class="k">if</span> <span class="n">emodes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">evals</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calc_volume_eigenmodes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra_norm</span><span class="p">,</span> 
+                                            <span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_cholmod</span><span class="p">)</span>
+                <span class="c1"># remove zeroth mode</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">evals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evals</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">evals</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_modes</span><span class="p">(</span><span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span><span class="p">)</span>
+            
+            <span class="c1"># find eigengroups</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">groups</span> <span class="o">=</span> <span class="n">_get_eigengroups</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">)</span>
     
-        <span class="c1"># reconstruct data in tetrahedral space</span>
-        <span class="c1">#self.tetra_data = self.project_to_tetra(self.tetra, self.masked_data)</span>
+        <span class="c1"># modes at the voxels</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">resample_data</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'nearest'</span><span class="p">,</span> <span class="n">vector</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">data_mean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="k">if</span> <span class="n">demean</span> <span class="k">else</span> <span class="mf">0.0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span> <span class="o">=</span> <span class="n">eigen_decomposition</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_mean</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">method</span><span class="p">)</span>
@@ -1311,14 +1314,43 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">psd</span> <span class="o">=</span> <span class="n">compute_psd</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_mean</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span><span class="p">)</span>
         <span class="c1"># inner products of the modes, used to rotate the coefficients</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gram</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span>
-        <span class="c1"># find eigengroups</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">groups</span> <span class="o">=</span> <span class="n">_get_eigengroups</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lm</span> <span class="o">=</span> <span class="n">LinearRegression</span><span class="p">(</span><span class="n">fit_intercept</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" Read `data` onto the grid of the volume """</span>
+        <span class="k">if</span> <span class="n">is_string_like</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">loadtxt</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.txt'</span><span class="p">)</span> <span class="k">else</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">nib</span><span class="o">.</span><span class="n">spatialimages</span><span class="o">.</span><span class="n">SpatialImage</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'Input volume and input data must have the same shape and affine transformation (i.e., be in the same space)'</span><span class="p">)</span>
+            <span class="n">data_array</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_fdata</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">data_array</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">data_array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="k">else</span> <span class="n">data_array</span>
+        
+        <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">data</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Input data must have one value for each of the </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="p">)</span><span class="si">}</span><span class="s1"> voxels in the ROI, but its shape is </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+        <span class="n">data_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">data_array</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span>
+        
+        <span class="k">return</span> <span class="n">data_array</span>
+    
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_modes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" Check the given modes against the mesh and keep the first `num_modes` """</span>
+        <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">evals</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">emodes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">evals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">emodes</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">evals</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'`emodes` must have a row for each of the </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="p">)</span><span class="si">}</span><span class="s1"> vertices of the tetrahedral mesh '</span>
+                             <span class="sa">f</span><span class="s1">'and a column for each eigenvalue, but its shape is </span><span class="si">{</span><span class="n">emodes</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s1"> for </span><span class="si">{</span><span class="n">evals</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s1"> eigenvalues'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">evals</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">evals</span><span class="o">.</span><span class="n">max</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'`evals` and `emodes` must not include the constant mode, which has an eigenvalue of zero'</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">evals</span><span class="p">[:</span><span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span><span class="p">],</span> <span class="n">emodes</span><span class="p">[:,</span> <span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">num_modes</span><span class="p">]</span>
         
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Generate new surrogate map(s) in tetra space. Resample using </span>
-<span class="sd">        ``.resample_data(surrs)``</span>
+<span class="sd">        Generate new surrogate map(s).</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1328,12 +1360,13 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        (n,N) np.ndarray</span>
-<span class="sd">            Generated map(s) resampled from eigenspace of tetrahedral surface</span>
+<span class="sd">            Generated map(s), with one value for each of the N voxels of the ROI</span>
 <span class="sd">            </span>
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        Surrogates are in tetrahedral surface space. They will need to be</span>
-<span class="sd">        resampled to volumetric space with ``.resample_data(surrs)``</span>
+<span class="sd">        Voxels are in the order of ``masked_data``. To put a surrogate back into</span>
+<span class="sd">        the volume, assign it to ``volume[eigen.mask]``, where ``volume`` is an</span>
+<span class="sd">        array with the shape of the ROI image.</span>
 
 <span class="sd">        """</span>
         
@@ -1383,7 +1416,7 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        (n,) : np.ndarray</span>
-<span class="sd">            Surrogate data in tetrahedral space</span>
+<span class="sd">            Surrogate data, with one value for each voxel of the ROI</span>
 
 <span class="sd">        """</span>
         
@@ -1398,7 +1431,7 @@
         <span class="n">surrogate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emodes</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rotate_coeffs</span><span class="p">(</span><span class="n">coeffs</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_mean</span>
         
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">resample</span><span class="p">:</span>
-            <span class="n">surrogate</span><span class="p">[</span><span class="n">surrogate</span><span class="o">.</span><span class="n">argsort</span><span class="p">()]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reconstructed_data</span><span class="p">)</span>
+            <span class="n">surrogate</span><span class="p">[</span><span class="n">surrogate</span><span class="o">.</span><span class="n">argsort</span><span class="p">()]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="p">)</span>
             
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">permute</span><span class="p">:</span>
             <span class="n">surrogate</span> <span class="o">=</span> <span class="n">surrogate</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rs</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">residuals</span><span class="p">)</span>
@@ -1441,7 +1474,7 @@
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        data : np.ndarray of shape (n_tetra_points, N)</span>
+<span class="sd">        data : np.ndarray of shape (n_tetra_points,) or (n_tetra_points, N)</span>
 <span class="sd">            Data to resample</span>
 <span class="sd">        method : str, optional</span>
 <span class="sd">            Interpolation method for ``scipy.interpolate.griddata``. </span>
@@ -1451,30 +1484,17 @@
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        resampled_data : np.ndarray of shape (A,B,C,N)</span>
-<span class="sd">            Data in volumetric space.</span>
+<span class="sd">        resampled_data : np.ndarray of shape (A,B,C) or (A,B,C,N)</span>
+<span class="sd">            Data in volumetric space, or of shape (n_voxels,) or (n_voxels, N)</span>
+<span class="sd">            if `vector` is True.</span>
 
 <span class="sd">        """</span>
-        
-        <span class="n">points_surface</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="o">.</span><span class="n">v</span>
-        <span class="n">new_shape</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
-            <span class="n">new_shape</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">new_shape</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-        
-        <span class="n">new_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">new_shape</span><span class="p">)</span>
-        <span class="n">data_vec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
-        
-        <span class="c1"># perform interpolation of data from tetrahedral space to volume space</span>
-        <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
-            <span class="n">interpolated_data</span> <span class="o">=</span> <span class="n">griddata</span><span class="p">(</span><span class="n">points_surface</span><span class="p">,</span> <span class="n">data</span><span class="p">[:,</span> <span class="n">idx</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">points_trans</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:]),</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-            <span class="n">data_vec</span><span class="p">[:,</span> <span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">interpolated_data</span>
-            <span class="k">for</span> <span class="n">ind</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">interpolated_data</span><span class="p">)):</span>
-                <span class="n">new_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">xx</span><span class="p">[</span><span class="n">ind</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">yy</span><span class="p">[</span><span class="n">ind</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">zz</span><span class="p">[</span><span class="n">ind</span><span class="p">]]</span> <span class="o">=</span> <span class="n">interpolated_data</span><span class="p">[</span><span class="n">ind</span><span class="p">]</span>
-        
+        <span class="n">data_vec</span> <span class="o">=</span> <span class="n">griddata</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">points_trans</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">vector</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">data_vec</span>
+        
+        <span class="n">new_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span> <span class="o">+</span> <span class="n">data_vec</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+        <span class="n">new_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">data_vec</span>
         
         <span class="k">return</span> <span class="n">new_data</span></div>
 
@@ -1489,32 +1509,21 @@
 <span class="sd">        ----------</span>
 <span class="sd">        tetra : lapy compatible object</span>
 <span class="sd">            Loaded object corresponding to tetrahedral surface.</span>
-<span class="sd">        data : np.ndarray of shape (xx, yy, zz)</span>
-<span class="sd">            Data to project to tetrahedral surface with values inside ROI.</span>
-<span class="sd">        interpolation : str, optional</span>
-<span class="sd">            Interpolation kind. Default is 'linear'</span>
+<span class="sd">        data : np.ndarray of shape (n_voxels,) or (xx, yy, zz)</span>
+<span class="sd">            Data to project to tetrahedral surface, as the values inside the ROI</span>
+<span class="sd">            or a whole volume.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        tetra_data : np.ndarray of shape (number of tetra points,)</span>
-<span class="sd">            Resampled data</span>
+<span class="sd">            Resampled data, from the nearest voxel in the ROI</span>
 
 <span class="sd">        """</span>
-        <span class="n">v</span> <span class="o">=</span> <span class="n">tetra</span><span class="o">.</span><span class="n">v</span>
-        <span class="n">xyz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span>
         
-        <span class="n">tetra_data</span> <span class="o">=</span> <span class="n">griddata</span><span class="p">(</span><span class="n">xyz</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> 
-                              <span class="n">method</span><span class="o">=</span><span class="s1">'nearest'</span><span class="p">,</span> <span class="n">rescale</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        
-        <span class="c1"># points_orig = T @ points.T</span>
-        <span class="c1"># points_orig = points_orig.T[:,:3]</span>
-        <span class="c1"># mesh = (points_orig, t)</span>
-        <span class="c1"># tetra_data = s.vol_to_surf(</span>
-        <span class="c1">#     data, mesh, interpolation='nearest', radius=3, kind='ball')</span>
-        
-        <span class="k">return</span> <span class="n">tetra_data</span></div>
+        <span class="k">return</span> <span class="n">griddata</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">points_trans</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'nearest'</span><span class="p">)</span></div>
 
-        
     
 <div class="viewcode-block" id="VolumetricEigenstrapping.make_tetra">
 <a class="viewcode-back" href="../../generated/eigenstrapping.VolumetricEigenstrapping.html#eigenstrapping.VolumetricEigenstrapping.make_tetra">[docs]</a>
@@ -1577,7 +1586,7 @@
 <span class="sd">        """</span>
         
         <span class="c1"># calc eigenmodes and eigenvalues</span>
-        <span class="n">fem</span> <span class="o">=</span> <span class="n">Solver</span><span class="p">(</span><span class="n">tetra</span><span class="p">)</span>
+        <span class="n">fem</span> <span class="o">=</span> <span class="n">Solver</span><span class="p">(</span><span class="n">tetra</span><span class="p">,</span> <span class="n">use_cholmod</span><span class="o">=</span><span class="n">use_cholmod</span><span class="p">)</span>
         <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">eigs</span><span class="p">(</span><span class="n">k</span><span class="o">=</span><span class="n">num_modes</span><span class="p">)</span>
         
         <span class="k">return</span> <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span></div>
@@ -1593,8 +1602,9 @@
 <span class="sd">        ----------</span>
 <span class="sd">        nifti_volume : str, optional</span>
 <span class="sd">            Filename of input volume in nifti format</span>
-<span class="sd">        label : int, optional</span>
-<span class="sd">            Label value for input ROI in ``nifti_volume``</span>
+<span class="sd">        label : int or list of ints, optional</span>
+<span class="sd">            Label value(s) for input ROI in ``nifti_volume``. Default is the label</span>
+<span class="sd">            of this instance</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1612,16 +1622,14 @@
             <span class="n">roi_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi</span>
         
         <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">label</span> <span class="o">=</span> <span class="mi">1</span>
-        
-        <span class="n">roi_data</span> <span class="o">=</span> <span class="n">roi_data</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">roi_data</span><span class="o">==</span><span class="n">label</span><span class="p">)]</span>
+            <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span>
         
         <span class="c1"># get voxel dimensions in mm</span>
         <span class="n">voxel_dims</span> <span class="o">=</span> <span class="p">(</span><span class="n">roi</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s2">"pixdim"</span><span class="p">])[</span><span class="mi">1</span><span class="p">:</span><span class="mi">4</span><span class="p">]</span>
         <span class="n">voxel_vol</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">voxel_dims</span><span class="p">)</span>
         
         <span class="c1"># compute volume</span>
-        <span class="n">ROI_number</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">roi_data</span><span class="p">)</span>
+        <span class="n">ROI_number</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">roi_data</span><span class="p">,</span> <span class="n">label</span><span class="p">))</span>
         <span class="n">ROI_volume</span> <span class="o">=</span> <span class="n">ROI_number</span> <span class="o">*</span> <span class="n">voxel_vol</span>        
         
         <span class="k">return</span> <span class="n">ROI_number</span><span class="p">,</span> <span class="n">ROI_volume</span></div>
@@ -1638,25 +1646,28 @@
 <span class="sd">        tetra : lapy compatible object</span>
 <span class="sd">            Loaded vtk object corresponding to a surface tetrahedral mesh</span>
 <span class="sd">        normalization_type : str or None, optional</span>
-<span class="sd">            Type of normalization. The default is None.</span>
+<span class="sd">            Type of normalization. See :class:`VolumetricEigenstrapping`.</span>
+<span class="sd">            The default is None.</span>
 <span class="sd">        normalization_factor : float or None, optional</span>
 <span class="sd">            Factor to be used in "constant" normalization. The default is None.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        tetra_norm : lapy compatible object</span>
-<span class="sd">            Loaded vtk object corresponding to normalized tetrahedral surface</span>
+<span class="sd">            New object corresponding to normalized tetrahedral surface</span>
 
 <span class="sd">        """</span>
-        <span class="n">tetra_norm</span> <span class="o">=</span> <span class="n">tetra</span>
         <span class="k">if</span> <span class="n">normalization_type</span> <span class="o">==</span> <span class="s1">'number'</span><span class="p">:</span>
-            <span class="n">tetra_norm</span><span class="o">.</span><span class="n">v</span> <span class="o">=</span> <span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="o">/</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi_number</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">))</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_number</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">normalization_type</span> <span class="o">==</span> <span class="s1">'volume'</span><span class="p">:</span>
-            <span class="n">tetra_norm</span><span class="o">.</span><span class="n">v</span> <span class="o">=</span> <span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="o">/</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">roi_volume</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">))</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">roi_volume</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">normalization_type</span> <span class="o">==</span> <span class="s1">'constant'</span><span class="p">:</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="n">normalization_factor</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">normalization_type</span> <span class="o">==</span> <span class="s1">'area'</span><span class="p">:</span>
-            <span class="n">tetra_norm</span><span class="o">.</span><span class="n">v</span> <span class="o">=</span> <span class="n">tetra</span><span class="o">.</span><span class="n">v</span><span class="o">/</span><span class="p">(</span><span class="n">tetra</span><span class="o">.</span><span class="n">vertex_areas</span><span class="p">()</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">3</span><span class="p">))</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="n">tetra</span><span class="o">.</span><span class="n">boundary_tria</span><span class="p">()</span><span class="o">.</span><span class="n">area</span><span class="p">()</span><span class="o">**</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">pass</span>
+            <span class="k">return</span> <span class="n">tetra</span>
+        <span class="n">tetra_norm</span> <span class="o">=</span> <span class="n">TetMesh</span><span class="p">(</span><span class="n">tetra</span><span class="o">.</span><span class="n">v</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="n">tetra</span><span class="o">.</span><span class="n">t</span><span class="p">)</span>
         
         <span class="k">if</span> <span class="n">normalization_type</span> <span class="ow">in</span> <span class="n">norm_types</span><span class="p">:</span>
             <span class="n">surface_output_fname</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">voldir</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nifti_input_main</span> <span class="o">+</span> <span class="s1">'_norm='</span> <span class="o">+</span> <span class="n">normalization_type</span> <span class="o">+</span> <span class="s1">'.tetra.vtk'</span><span class="p">)</span>
@@ -1701,8 +1712,8 @@
 
 <span class="sd">        """</span>
         
-        <span class="c1"># compute power spectrum = eval^2</span>
-        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">eigen_decomposition</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra_data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">emodes</span><span class="p">)</span>
+        <span class="c1"># compute power spectrum = coeffs^2</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span><span class="p">)</span>
         <span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">coeffs</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span>
         <span class="n">normalized_power</span> <span class="o">=</span> <span class="n">power</span><span class="o">/</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">power</span><span class="p">)</span>
         
@@ -1778,8 +1789,9 @@
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        data : np.ndarray of shape (n_vertices,)</span>
-<span class="sd">            Volumetric data projected to tetrahedral mesh. See self.project_to_tetra().</span>
+<span class="sd">        data : np.ndarray of shape (n_voxels,) or (xx, yy, zz)</span>
+<span class="sd">            Data to plot on the outer surface of the ROI, such as</span>
+<span class="sd">            ``masked_data`` or a surrogate.</span>
 <span class="sd">        view : str or pair of float, optional</span>
 <span class="sd">            Specify which direction to place camera and view from. See </span>
 <span class="sd">            ``nilearn.plotting.plot_surf()`` for accepted strings. If pair of</span>
@@ -1799,11 +1811,12 @@
 <span class="sd">        ax : matplotlib.pyplot.Axes handle</span>
 
 <span class="sd">        """</span>
-        <span class="c1"># define mesh</span>
-        <span class="n">tria</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tria</span>
-        <span class="n">mesh</span> <span class="o">=</span> <span class="p">(</span><span class="n">tria</span><span class="o">.</span><span class="n">v</span><span class="p">,</span> <span class="n">tria</span><span class="o">.</span><span class="n">t</span><span class="p">)</span>
-        <span class="n">xyz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span>
-        <span class="n">tria_data</span> <span class="o">=</span> <span class="n">griddata</span><span class="p">(</span><span class="n">xyz</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">tria</span><span class="o">.</span><span class="n">v</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'nearest'</span><span class="p">)</span>
+        <span class="c1"># define mesh, in the space of the image so that `view` is anatomical</span>
+        <span class="k">with</span> <span class="n">redirect_stdout</span><span class="p">(</span><span class="n">StringIO</span><span class="p">()):</span>
+            <span class="n">tria</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="o">.</span><span class="n">boundary_tria</span><span class="p">()</span>
+        <span class="n">to_image</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">affine</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+        <span class="n">mesh</span> <span class="o">=</span> <span class="p">(</span><span class="n">nib</span><span class="o">.</span><span class="n">affines</span><span class="o">.</span><span class="n">apply_affine</span><span class="p">(</span><span class="n">to_image</span><span class="p">,</span> <span class="n">tria</span><span class="o">.</span><span class="n">v</span><span class="p">),</span> <span class="n">tria</span><span class="o">.</span><span class="n">t</span><span class="p">)</span>
+        <span class="n">tria_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project_to_tetra</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tetra</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         
         <span class="c1"># get colormap</span>
         <span class="n">cmap</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">get_cmap</span><span class="p">(</span><span class="n">cmap</span><span class="p">)</span>

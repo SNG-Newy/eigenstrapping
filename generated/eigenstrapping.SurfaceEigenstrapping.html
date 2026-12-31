@@ -168,10 +168,13 @@ are given by <cite>generate(output_modes=True)</cite></p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>resamples the null data by performing rank-ordering to replicate</dt><dd><p>the reconstructed data term, then adds the noise term back into the
-null data to produce a surrogate that replicates the original
-variance of the empirical data.
+<dt>replaces the values of the null data with those of the original data</dt><dd><p>in the same rank order (amplitude adjustment)
 * True is default behavior. If you wish to turn off, pass <cite>resample=False</cite></p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt>adds the residuals of the decomposition, if <cite>add_res=True</cite>, or in</dt><dd><p>random order, if <cite>permute=True</cite></p>
 </dd>
 </dl>
 </li>
@@ -291,6 +294,22 @@ randomization of surrogates at the cost of poorer replication of
 empirical spatial autocorrelation.</p>
 </dd>
 <dt class="field-even">type randomize<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool, optional</p>
+</dd>
+<dt class="field-odd">param permute<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Set whether to add the residuals of the decomposition (<cite>data</cite> minus its
+reconstruction from the modes) to the surrogates in random order, after
+amplitude adjustment. Default False</p>
+</dd>
+<dt class="field-even">type permute<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool, optional</p>
+</dd>
+<dt class="field-odd">param add_res<span class="colon">:</span></dt>
+<dd class="field-odd"><p>As <cite>permute</cite>, but with the residuals in their original places, so that
+surrogates correlate with <cite>data</cite> and each other. Ignored if <cite>permute</cite>
+is True. Default False</p>
+</dd>
+<dt class="field-even">type add_res<span class="colon">:</span></dt>
 <dd class="field-even"><p>bool, optional</p>
 </dd>
 <dt class="field-odd">param find_optimal<span class="colon">:</span></dt>
