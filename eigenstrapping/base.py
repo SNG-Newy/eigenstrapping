@@ -21,11 +21,13 @@ from .geometry import (calc_surface_eigenmodes,
                        surface_mass_matrix)
 
 import copy
+from contextlib import nullcontext, redirect_stdout
+from io import StringIO
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib import cm
-from nilearn import plotting, masking
+from nilearn import plotting
 from .dataio import is_string_like, dataio, load_surface
 import tempfile
 from joblib import Parallel, delayed
@@ -1012,8 +1014,10 @@ class VolumetricEigenstrapping:
         are those commonly accepted by nibabel (see nibabel file types). Volume
         is extracted using FreeSurfer or fslmaths if ``aseg`` is not passed.
         
-    data : str to image or str to text file
-        Filename of empirical data to resample
+    data : str, np.ndarray or nibabel image
+        Empirical data to resample. An image, or the filename of one, must have
+        the same grid and affine as `volume`. A vector, or a text file with
+        one, must have one value for each voxel of the ROI.
         
     label : int or list of ints or array of ints, optional
         Label of value in ``volume`` for ROI extraction. If default None, volume
@@ -1029,19 +1033,36 @@ class VolumetricEigenstrapping:
         to make the left striatum. See the FreeSurferColorLUT.txt for more
         details about labeling). Default is False
         
+    norm_file : str, optional
+        Filename of the FreeSurfer "norm.mgz" file, used to correct the topology
+        of the ROI if `aseg` is True. Default is None
+        
+    normalization : str, optional
+        Rescale the tetrahedral mesh before the eigenmodes are computed, so that
+        its size is 1 in the units chosen: 'number' (of voxels), 'volume',
+        'area' (of its outer surface) or 'constant' (a volume of
+        `normalization_factor`). This changes the eigenvalues, but not the
+        surrogates. Default is None
+        
+    normalization_factor : float, optional
+        Volume used if `normalization` is 'constant'. Default is None
+        
     evals : np.ndarray of shape (n,), optional
         Eigenvalues corresponding to the number of eigenmodes n in `emodes`.
         Default is None
         
     emodes : np.ndarray of shape (n_vertices, n), optional
         Eigenmodes that are the solution to the generalized eigenvalue problem
-        or Helmholtz equation in the Laplace-Beltrami operator of the volume
-        (must be in tetrahedral space). Default is None
+        or Helmholtz equation in the Laplace-Beltrami operator of the volume.
+        They must be on the vertices of the tetrahedral mesh of `volume` (see
+        :func:`eigenstrapping.geometry.make_tetra`), without the constant mode,
+        as in the attributes ``evals`` and ``emodes`` of this class.
+        Default is None
         
     num_modes : int, optional
-        If `evals` and `emodes` are not given, then they are computed on the
-        surface given in `surface`. This variable controls how many modes
-        to compute. Cannot exceed the number of vertices after tetrahedral
+        Number of modes to compute, including the constant mode, which is then
+        removed. If `evals` and `emodes` are given, the first `num_modes` of
+        them are used. Cannot exceed the number of vertices after tetrahedral
         resampling of ``volume``.
         Default is 200.
     
@@ -1066,6 +1087,10 @@ class VolumetricEigenstrapping:
         randomization of surrogates at the cost of poorer replication of
         empirical spatial autocorrelation.
     
+    permute : bool, optional
+        Set whether to add the residuals of the decomposition to the surrogates
+        in random order. Default False
+    
     n_jobs : int, optional
         Number of workers to use for parallelization. Default 1.
         
@@ -1080,6 +1105,9 @@ class VolumetricEigenstrapping:
         :class:`SurfaceEigenstrapping`. Default True. False is the behaviour of
         earlier versions.
         
+    verbose : bool, optional
+        Print the output of the external programs. Default True
+        
     Raises
     ------
     ValueError : Inappropriate inputs
@@ -1090,54 +1118,41 @@ class VolumetricEigenstrapping:
                  normalization=None, normalization_factor=None, evals=None,
                  emodes=None, num_modes=200, seed=None, decomp_method='matrix', 
                  randomize=False, resample=True, n_jobs=1, permute=False,
-                 verbose=True, demean=True):
+                 verbose=True, demean=True, use_cholmod=False):
         
         # checks
         if not is_string_like(volume):
             raise ValueError('Input volume must be filename')
         if decomp_method == 'mass':
             raise ValueError("`decomp_method='mass'` is only available for surfaces")
+        if (evals is None) != (emodes is None):
+            raise ValueError('`evals` and `emodes` must be given together')
+        if normalization is not None:
+            if normalization not in norm_types:
+                raise ValueError('Normalization type must be "area", "constant", "volume", or "number"')
+            if normalization == 'constant' and normalization_factor is None:
+                raise ValueError('Normalization type of "constant" but no factor given')
         self.voldir, self.nifti_input_tail = os.path.split(volume)
         self.nifti_input_main, self.nifti_input_ext = os.path.splitext(self.nifti_input_tail)
-        if is_string_like(data):
-            self.data_input_head, self.data_input_tail = os.path.split(data)
-            self.data_input_main, self.data_input_ext = os.path.splitext(self.data_input_tail)
        
         self.volume = volume
         self.ROI = nib.load(volume)
         self.roi = self.ROI.get_fdata()
         self.affine = self.ROI.affine
-        self.mask = np.logical_not(np.logical_or(np.isclose(self.roi, 0),
-                                            np.isnan(self.roi)))
-        self.xyz = nib.affines.apply_affine(self.affine, np.column_stack(np.where(self.mask)))
-        self.use_cholmod = False
-                     
-        if is_string_like(data):
-            if self.data_input_ext == '.txt':
-                self.data_array = np.loadtxt(data)
-                self.data_array = masking.unmask(self.data_array, self.ROI).get_fdata()
-                self.data = nib.Nifti1Image(self.data_array, self.affine, header=self.ROI.header)
-            else:
-                try:
-                    self.data = nib.load(data)
-                    if not np.array_equal(nib.load(volume).affine, nib.load(data).affine):
-                        raise ValueError('Input volume and input data must have the same affine transformation (i.e., be in the same space')
-                except Exception as e:
-                    print(f'Error: {e}')
-            
-                if self.data.ndim > 3:
-                    new_data = nib.Nifti1Image(self.data.get_fdata()[:,:,:,0].squeeze(), self.data.affine, header=self.data.header)
-                    self.data = new_data
-                self.data_array = self.data.get_fdata()
-        else:
-            self.data_array = masking.unmask(data, self.ROI).get_fdata()
-            
+        self.label = 1 if label is None else label
+        self.aseg = aseg
         self.norm = norm_file
-        if label is None:
-            label = 1
-            
-        self.label = label
-        self.roi_number, self.roi_vol = self.calc_volume(self.volume)
+        self.mask = np.isin(self.roi, self.label)
+        if not self.mask.any():
+            raise ValueError(f'No voxels of the input volume are labelled {self.label}')
+        self.inds_all = np.where(self.mask)
+        self.xx, self.yy, self.zz = self.inds_all
+        self.xyz = nib.affines.apply_affine(self.affine, np.column_stack(self.inds_all))
+        
+        self.data_array = self._load_data(data)
+        self.data = nib.Nifti1Image(self.data_array, self.affine)
+        self.masked_data = self.data_array[self.mask]
+        
         self.method = decomp_method
         self._rs = check_random_state(seed)
         self.randomize = randomize
@@ -1145,58 +1160,37 @@ class VolumetricEigenstrapping:
         self.permute = permute
         self.n_jobs = n_jobs
         self.verbose = verbose
-        
-        # prepare data and masking
-        self.inds_all = np.where(self.roi==self.label)
-        self.xx, self.yy, self.zz = self.inds_all
-        
-        if normalization is not None:
-            if normalization not in norm_types:
-                raise ValueError('Normalization type must be "area", "constant", "volume", or "number"')
-            if normalization == 'constant' and normalization_factor is None:
-                raise ValueError('Normalization type of "constant" but no factor given')
-        
+        self.use_cholmod = use_cholmod
         self.norm_type = normalization
         self.norm_factor = normalization_factor
+        self.num_modes = num_modes
         
-        self.masked_data = self.data_array[self.mask]
-        
-        
-        # prepare tetra surface
-        self.tetra_file = self.make_tetra(self.volume, label=self.label, verbose=self.verbose)
-        
-        self.points = np.zeros([self.xx.shape[0], 4])
-        self.points[:,0] = self.xx
-        self.points[:,1] = self.yy
-        self.points[:,2] = self.zz
-        self.points[:,3] = 1
-        
-        # get transform matrix
+        # transform from voxels to the space of the tetrahedral mesh
         self.T = get_tkrvox2ras(self.ROI.shape, self.ROI.header.get_zooms())
-        
-        # apply transform
+        self.points = np.column_stack(self.inds_all + (np.ones(len(self.xx)),))
         self.points_trans = np.matmul(self.T, np.transpose(self.points))
-        
-        # load surface
-        self.tetra = TetMesh.read_vtk(self.tetra_file)
         
         # calculate number and volume
         self.roi_number, self.roi_volume = self.calc_volume()
         
-        # normalize surface
-        self.tetra_norm = self.normalize_vtk(self.tetra, self.norm_type, self.norm_factor)
-        
-        self.num_modes = num_modes
-        
-        if emodes is None:
-            self.evals, self.emodes = self.calc_volume_eigenmodes(self.tetra_norm, 
-                                        self.num_modes, self.use_cholmod)
-            # remove zeroth mode
-            self.evals = self.evals[1:]
-            self.emodes = self.emodes[:, 1:]
+        with nullcontext() if verbose else redirect_stdout(StringIO()):
+            self.tetra_file = self.make_tetra(self.volume, label=self.label, aseg=self.aseg, verbose=self.verbose)
+            self.tetra = TetMesh.read_vtk(self.tetra_file)
+            self.tetra_norm = self.normalize_vtk(self.tetra, self.norm_type, self.norm_factor)
+            
+            if emodes is None:
+                self.evals, self.emodes = self.calc_volume_eigenmodes(self.tetra_norm, 
+                                            self.num_modes, self.use_cholmod)
+                # remove zeroth mode
+                self.evals = self.evals[1:]
+                self.emodes = self.emodes[:, 1:]
+            else:
+                self.evals, self.emodes = self._check_modes(evals, emodes)
+            
+            # find eigengroups
+            self.groups = _get_eigengroups(self.emodes)
     
-        # reconstruct data in tetrahedral space
-        #self.tetra_data = self.project_to_tetra(self.tetra, self.masked_data)
+        # modes at the voxels
         self._emodes = self.resample_data(self.emodes, method='nearest', vector=True)
         self.data_mean = self.masked_data.mean() if demean else 0.0
         self.coeffs = eigen_decomposition(self.masked_data - self.data_mean, self._emodes, method=self.method)
@@ -1207,14 +1201,43 @@ class VolumetricEigenstrapping:
         self.psd = compute_psd(self.masked_data - self.data_mean, self._emodes)
         # inner products of the modes, used to rotate the coefficients
         self._gram = self._emodes.T @ self._emodes
-        # find eigengroups
-        self.groups = _get_eigengroups(self.emodes)
         self._lm = LinearRegression(fit_intercept=True)
+        
+    def _load_data(self, data):
+        """ Read `data` onto the grid of the volume """
+        if is_string_like(data):
+            data = np.loadtxt(data) if data.endswith('.txt') else nib.load(data)
+            
+        if isinstance(data, nib.spatialimages.SpatialImage):
+            if data.shape[:3] != self.roi.shape or not np.allclose(data.affine, self.affine, atol=1e-4):
+                raise ValueError('Input volume and input data must have the same shape and affine transformation (i.e., be in the same space)')
+            data_array = data.get_fdata()
+            return data_array[..., 0] if data_array.ndim > 3 else data_array
+        
+        data = np.squeeze(data)
+        if data.shape == self.roi.shape:
+            return data
+        if data.shape != self.xx.shape:
+            raise ValueError(f'Input data must have one value for each of the {len(self.xx)} voxels in the ROI, but its shape is {data.shape}')
+        data_array = np.zeros(self.roi.shape)
+        data_array[self.mask] = data
+        
+        return data_array
+    
+    def _check_modes(self, evals, emodes):
+        """ Check the given modes against the mesh and keep the first `num_modes` """
+        evals, emodes = np.asarray(evals), np.asarray(emodes)
+        if evals.ndim != 1 or emodes.shape != (len(self.tetra.v), len(evals)):
+            raise ValueError(f'`emodes` must have a row for each of the {len(self.tetra.v)} vertices of the tetrahedral mesh '
+                             f'and a column for each eigenvalue, but its shape is {emodes.shape} for {evals.size} eigenvalues')
+        if evals.min() <= 1e-8 * evals.max():
+            raise ValueError('`evals` and `emodes` must not include the constant mode, which has an eigenvalue of zero')
+        
+        return evals[:self.num_modes], emodes[:, :self.num_modes]
         
     def __call__(self, n=1):
         """
-        Generate new surrogate map(s) in tetra space. Resample using 
-        ``.resample_data(surrs)``
+        Generate new surrogate map(s).
 
         Parameters
         ----------
@@ -1224,12 +1247,13 @@ class VolumetricEigenstrapping:
         Returns
         -------
         (n,N) np.ndarray
-            Generated map(s) resampled from eigenspace of tetrahedral surface
+            Generated map(s), with one value for each of the N voxels of the ROI
             
         Notes
         -----
-        Surrogates are in tetrahedral surface space. They will need to be
-        resampled to volumetric space with ``.resample_data(surrs)``
+        Voxels are in the order of ``masked_data``. To put a surrogate back into
+        the volume, assign it to ``volume[eigen.mask]``, where ``volume`` is an
+        array with the shape of the ROI image.
 
         """
         
@@ -1274,7 +1298,7 @@ class VolumetricEigenstrapping:
         Returns
         -------
         (n,) : np.ndarray
-            Surrogate data in tetrahedral space
+            Surrogate data, with one value for each voxel of the ROI
 
         """
         
@@ -1329,7 +1353,7 @@ class VolumetricEigenstrapping:
 
         Parameters
         ----------
-        data : np.ndarray of shape (n_tetra_points, N)
+        data : np.ndarray of shape (n_tetra_points,) or (n_tetra_points, N)
             Data to resample
         method : str, optional
             Interpolation method for ``scipy.interpolate.griddata``. 
@@ -1339,30 +1363,17 @@ class VolumetricEigenstrapping:
 
         Returns
         -------
-        resampled_data : np.ndarray of shape (A,B,C,N)
-            Data in volumetric space.
+        resampled_data : np.ndarray of shape (A,B,C) or (A,B,C,N)
+            Data in volumetric space, or of shape (n_voxels,) or (n_voxels, N)
+            if `vector` is True.
 
         """
-        
-        points_surface = self.tetra.v
-        new_shape = np.array(self.roi.shape)
-        if self.roi.ndim > 3:
-            new_shape[3] = data.shape[-1]
-        else:
-            new_shape = np.append(new_shape, data.shape[-1])
-        
-        new_data = np.zeros(new_shape)
-        data_vec = np.zeros((self.xx.shape[0], data.shape[-1]))
-        
-        # perform interpolation of data from tetrahedral space to volume space
-        for idx in range(data.shape[-1]):
-            interpolated_data = griddata(points_surface, data[:, idx], np.transpose(self.points_trans[:3, :]), method=method)
-            data_vec[:, idx] = interpolated_data
-            for ind in range(len(interpolated_data)):
-                new_data[self.xx[ind], self.yy[ind], self.zz[ind]] = interpolated_data[ind]
-        
+        data_vec = griddata(self.tetra.v, data, self.points_trans[:3].T, method=method)
         if vector is True:
             return data_vec
+        
+        new_data = np.zeros(self.roi.shape + data_vec.shape[1:])
+        new_data[self.mask] = data_vec
         
         return new_data
         
@@ -1374,31 +1385,20 @@ class VolumetricEigenstrapping:
         ----------
         tetra : lapy compatible object
             Loaded object corresponding to tetrahedral surface.
-        data : np.ndarray of shape (xx, yy, zz)
-            Data to project to tetrahedral surface with values inside ROI.
-        interpolation : str, optional
-            Interpolation kind. Default is 'linear'
+        data : np.ndarray of shape (n_voxels,) or (xx, yy, zz)
+            Data to project to tetrahedral surface, as the values inside the ROI
+            or a whole volume.
 
         Returns
         -------
         tetra_data : np.ndarray of shape (number of tetra points,)
-            Resampled data
+            Resampled data, from the nearest voxel in the ROI
 
         """
-        v = tetra.v
-        xyz = self.xyz
+        if data.shape == self.roi.shape:
+            data = data[self.mask]
         
-        tetra_data = griddata(xyz, data, v, 
-                              method='nearest', rescale=True)
-        
-        # points_orig = T @ points.T
-        # points_orig = points_orig.T[:,:3]
-        # mesh = (points_orig, t)
-        # tetra_data = s.vol_to_surf(
-        #     data, mesh, interpolation='nearest', radius=3, kind='ball')
-        
-        return tetra_data
-        
+        return griddata(self.points_trans[:3].T, data, tetra.v, method='nearest')
     
     def make_tetra(self, volume, label=None, aseg=False, verbose=True):
         """
@@ -1456,7 +1456,7 @@ class VolumetricEigenstrapping:
         """
         
         # calc eigenmodes and eigenvalues
-        fem = Solver(tetra)
+        fem = Solver(tetra, use_cholmod=use_cholmod)
         evals, emodes = fem.eigs(k=num_modes)
         
         return evals, emodes
@@ -1469,8 +1469,9 @@ class VolumetricEigenstrapping:
         ----------
         nifti_volume : str, optional
             Filename of input volume in nifti format
-        label : int, optional
-            Label value for input ROI in ``nifti_volume``
+        label : int or list of ints, optional
+            Label value(s) for input ROI in ``nifti_volume``. Default is the label
+            of this instance
 
         Returns
         -------
@@ -1488,16 +1489,14 @@ class VolumetricEigenstrapping:
             roi_data = self.roi
         
         if label is None:
-            label = 1
-        
-        roi_data = roi_data[np.where(roi_data==label)]
+            label = self.label
         
         # get voxel dimensions in mm
         voxel_dims = (roi.header["pixdim"])[1:4]
         voxel_vol = np.prod(voxel_dims)
         
         # compute volume
-        ROI_number = np.count_nonzero(roi_data)
+        ROI_number = np.count_nonzero(np.isin(roi_data, label))
         ROI_volume = ROI_number * voxel_vol        
         
         return ROI_number, ROI_volume
@@ -1511,25 +1510,28 @@ class VolumetricEigenstrapping:
         tetra : lapy compatible object
             Loaded vtk object corresponding to a surface tetrahedral mesh
         normalization_type : str or None, optional
-            Type of normalization. The default is None.
+            Type of normalization. See :class:`VolumetricEigenstrapping`.
+            The default is None.
         normalization_factor : float or None, optional
             Factor to be used in "constant" normalization. The default is None.
 
         Returns
         -------
         tetra_norm : lapy compatible object
-            Loaded vtk object corresponding to normalized tetrahedral surface
+            New object corresponding to normalized tetrahedral surface
 
         """
-        tetra_norm = tetra
         if normalization_type == 'number':
-            tetra_norm.v = tetra.v/(self.roi_number**(1/3))
+            scale = self.roi_number**(1/3)
         elif normalization_type == 'volume':
-            tetra_norm.v = tetra.v/(self.roi_volume**(1/3))
+            scale = self.roi_volume**(1/3)
+        elif normalization_type == 'constant':
+            scale = normalization_factor**(1/3)
         elif normalization_type == 'area':
-            tetra_norm.v = tetra.v/(tetra.vertex_areas()**(1/3))
+            scale = tetra.boundary_tria().area()**(1/2)
         else:
-            pass
+            return tetra
+        tetra_norm = TetMesh(tetra.v / scale, tetra.t)
         
         if normalization_type in norm_types:
             surface_output_fname = os.path.join(self.voldir, self.nifti_input_main + '_norm=' + normalization_type + '.tetra.vtk')
@@ -1571,8 +1573,8 @@ class VolumetricEigenstrapping:
 
         """
         
-        # compute power spectrum = eval^2
-        coeffs = eigen_decomposition(self.tetra_data, self.emodes)
+        # compute power spectrum = coeffs^2
+        coeffs = np.squeeze(self.coeffs)
         power = np.abs(coeffs)**2
         normalized_power = power/np.sum(power)
         
@@ -1642,8 +1644,9 @@ class VolumetricEigenstrapping:
 
         Parameters
         ----------
-        data : np.ndarray of shape (n_vertices,)
-            Volumetric data projected to tetrahedral mesh. See self.project_to_tetra().
+        data : np.ndarray of shape (n_voxels,) or (xx, yy, zz)
+            Data to plot on the outer surface of the ROI, such as
+            ``masked_data`` or a surrogate.
         view : str or pair of float, optional
             Specify which direction to place camera and view from. See 
             ``nilearn.plotting.plot_surf()`` for accepted strings. If pair of
@@ -1663,11 +1666,12 @@ class VolumetricEigenstrapping:
         ax : matplotlib.pyplot.Axes handle
 
         """
-        # define mesh
-        tria = self.tria
-        mesh = (tria.v, tria.t)
-        xyz = self.xyz
-        tria_data = griddata(xyz, data, tria.v, method='nearest')
+        # define mesh, in the space of the image so that `view` is anatomical
+        with redirect_stdout(StringIO()):
+            tria = self.tetra.boundary_tria()
+        to_image = self.affine @ np.linalg.inv(self.T)
+        mesh = (nib.affines.apply_affine(to_image, tria.v), tria.t)
+        tria_data = self.project_to_tetra(self.tetra, data)
         
         # get colormap
         cmap = plt.get_cmap(cmap)

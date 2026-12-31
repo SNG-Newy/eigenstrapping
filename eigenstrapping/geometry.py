@@ -5,6 +5,7 @@ import warnings
 import subprocess
 import tempfile
 import os
+from shlex import quote
 
 import nibabel as nib
 import numpy as np
@@ -307,54 +308,35 @@ def make_tetra(volume, label=None, aseg=False, norm=None, verbose=True):
         Multiple labels given but aseg not passed.
 
     """
-    if verbose:
-        enablePrint()
-        func = _print
-    else:
-        blockPrint()
-        func = _suppress
+    func = _print if verbose else _suppress
     
-    voldir = os.path.dirname(volume)
     tmpf = tempfile.NamedTemporaryFile(suffix='.mgz')
     tmpf = tmpf.name
     
-    multiple = False
-    
-    if label is None:
-        label = ' '.join('1')
-    elif type(label) == list:
-        if len(label) > 1:
-            multiple = True
-        tmp_label = ' '
-        for idx in range(len(label)):
-            tmp_label.join(str(label[idx]))
-        
-        label = tmp_label
-    else:
-        label = ' '.join(str(label))
-        
-    if aseg is False:
-        if multiple is True:
-            raise RuntimeError('Multiple label values given, aseg must be passed')
+    labels = np.atleast_1d(1 if label is None else label)
+    if aseg is False and len(labels) > 1:
+        raise RuntimeError('Multiple label values given, aseg must be passed')
+    label = ' '.join(str(int(value)) for value in labels)
     
     # binarize first
-    cmd = 'mri_binarize --i ' + volume + ' --match ' + label + ' --o ' + tmpf
+    cmd = 'mri_binarize --i ' + quote(volume) + ' --match ' + label + ' --o ' + tmpf
     output = func(cmd, shell="True")
     
     # pass norm for pretess
     if aseg is True and norm is not None:
-        cmd = 'mri_pretess ' + tmpf + ' 1 ' + norm + ' ' + tmpf
+        cmd = 'mri_pretess ' + tmpf + ' 1 ' + quote(norm) + ' ' + tmpf
         output = func(cmd, shell="True")
     
     # run marching cubes
-    cmd = 'mri_mc ' + tmpf + ' 1 ' + voldir + '/tmp_surface.vtk'
+    tmp_surface = os.path.join(os.path.dirname(os.path.abspath(volume)), 'tmp_surface.vtk')
+    cmd = 'mri_mc ' + tmpf + ' 1 ' + quote(tmp_surface)
     output = func(cmd, shell="True")
     
     geo_file = volume + '.geo'
     tria_file = volume + '.vtk'
     tetra_file = volume + '.tetra.vtk'
     
-    cmd = 'mv -f ' + voldir + '/tmp_surface.vtk ' + tria_file
+    cmd = 'mv -f ' + quote(tmp_surface) + ' ' + quote(tria_file)
     output = func(cmd, shell='True')
     
     file = tria_file.rsplit('/')
@@ -369,13 +351,13 @@ def make_tetra(volume, label=None, aseg=False, norm=None, verbose=True):
         writer.write('Volume(1) = {1};\n')
         writer.write('Physical Volume(1) = {1};\n')
         
-    cmd = 'gmsh -3 -o ' + tetra_file + ' ' + geo_file
+    cmd = 'gmsh -3 -o ' + quote(tetra_file) + ' ' + quote(geo_file)
     output = func(cmd, shell="True")
     
-    cmd = "sed 's/double/float/g;s/UNSTRUCTURED_GRID/POLYDATA/g;s/CELLS/POLYGONS/g;/CELL_TYPES/,$d' " + tetra_file + " > " + tetra_file + "'_fixed'"            
+    cmd = "sed 's/double/float/g;s/UNSTRUCTURED_GRID/POLYDATA/g;s/CELLS/POLYGONS/g;/CELL_TYPES/,$d' " + quote(tetra_file) + " > " + quote(tetra_file + '_fixed')
     output = func(cmd, shell="True")
     
-    cmd = 'mv -f ' + tetra_file + '_fixed ' + tetra_file
+    cmd = 'mv -f ' + quote(tetra_file + '_fixed') + ' ' + quote(tetra_file)
     output = func(cmd, shell="True")
     
     # remove auxiliary files
