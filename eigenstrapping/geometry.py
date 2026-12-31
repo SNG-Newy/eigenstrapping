@@ -1051,7 +1051,7 @@ def find_wavelength(surface, data, roi=None, column=None, demean=True):
 
 def truncate_emodes(surface, data, emodes, evals, 
                     mask=None, ret_fwhm=False, find_group_only=False,
-                    per_spectrum=None, mass=None):
+                    per_spectrum=None, mass=None, demean=True):
     """
     Uses the estimation of full-width half-maximum to truncate the
     number of eigenmodes to use for surrogate generation. Provides a
@@ -1106,6 +1106,9 @@ def truncate_emodes(surface, data, emodes, evals,
     mass : sparse matrix, optional
         Mass matrix of the vertices in `mask`, used to calculate the modal power
         spectrum. See :func:`surface_mass_matrix`. Default is least squares.
+    demean : bool, optional
+        Whether to subtract the mean of `data` before the modal power spectrum
+        is calculated. Default True
     
     Returns
     -------
@@ -1131,7 +1134,8 @@ def truncate_emodes(surface, data, emodes, evals,
     """
     groups = _get_eigengroups(emodes)
     if per_spectrum is not None:
-        coeffs = eigen_decomposition(data[mask], emodes[mask], 'matrix' if mass is None else 'mass', mass)
+        masked = data[mask] - np.mean(data[mask]) if demean else data[mask]
+        coeffs = eigen_decomposition(masked, emodes[mask], 'matrix' if mass is None else 'mass', mass)
         power = np.abs(coeffs)**2
         normed_power = power/np.sum(power)
         total_power = 0.0

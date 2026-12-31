@@ -161,14 +161,14 @@ def test_rotated_coefficients_match_rotated_modes_volume(sphere):
     # interpolation to voxels leaves the modes neither orthogonal nor of unit length
     emodes = kwargs['emodes'] * rng.uniform(0.5, 2, len(degree)) + 0.01 * rng.standard_normal(kwargs['emodes'].shape)
     eig = VolumetricEigenstrapping.__new__(VolumetricEigenstrapping)
-    vars(eig).update(_emodes=emodes, _gram=emodes.T @ emodes, evals=kwargs['evals'], coeffs=rng.standard_normal(len(degree)),
+    vars(eig).update(_emodes=emodes, _gram=emodes.T @ emodes, evals=kwargs['evals'], coeffs=rng.standard_normal(len(degree)), data_mean=3.0,
                      groups=[np.flatnonzero(degree == d) for d in range(1, DEGREES + 1)],
                      randomize=False, resample=False, permute=False)
     eig._rs = np.random.RandomState(5)
     modes = eig.generate(output_modes=True)
     eig._rs = np.random.RandomState(5)
     assert np.allclose(np.linalg.norm(modes, axis=0), 1)
-    assert np.allclose(eig.generate(), modes @ eig.coeffs)
+    assert np.allclose(eig.generate(), modes @ eig.coeffs + 3)
 
 
 def test_homogeneity_test(sphere):
@@ -205,10 +205,10 @@ def uneven_surface(sphere, tmp_path_factory):
     return dict(surface=fname, medial=mask), evals, emodes
 
 
-def test_mass_coefficients_ignore_mean_and_other_modes(uneven_surface):
+def test_mass_coefficients_ignore_other_modes(uneven_surface):
     kwargs, evals, emodes = uneven_surface
     beta = np.random.default_rng(0).standard_normal(24)
-    data = emodes[:, :24] @ beta + 3 * emodes[:, 30] + 0.1
+    data = emodes[:, :24] @ beta + 3 * emodes[:, 30]
     kwargs = dict(kwargs, evals=evals[:24], emodes=emodes[:, :24])
 
     eig = SurfaceEigenstrapping(data, decomp_method='mass', **kwargs)
@@ -217,6 +217,31 @@ def test_mass_coefficients_ignore_mean_and_other_modes(uneven_surface):
     assert np.sum(np.isfinite(eig(n=2)), axis=1).tolist() == [kwargs['medial'].sum()] * 2
     # least squares does not separate them
     assert not np.allclose(SurfaceEigenstrapping(data, **kwargs).coeffs, beta, atol=0.1)
+
+
+@pytest.mark.parametrize('options', [{}, {'resample': False}, {'decomp_method': 'mass'}])
+def test_surrogates_follow_mean_of_map(uneven_surface, options):
+    kwargs, evals, emodes = uneven_surface
+    data = emodes @ np.random.default_rng(0).standard_normal(35)
+
+    def surrogates(data, **more):
+        return SurfaceEigenstrapping(data, evals=evals, emodes=emodes, seed=0, **kwargs, **options, **more)(n=3)
+
+    shift = 20 * data.std()
+    assert np.allclose(surrogates(data + shift), surrogates(data) + shift, equal_nan=True)
+    if not options:
+        # least squares fits part of the mean with the modes
+        assert not np.allclose(surrogates(data + shift, demean=False), surrogates(data, demean=False) + shift,
+                               atol=data.std() / 10, equal_nan=True)
+
+
+def test_power_for_truncation_ignores_mean(uneven_surface):
+    kwargs, evals, emodes = uneven_surface
+    data = emodes[:, :8] @ np.ones(8)
+    args = kwargs['surface'], data + 20 * data.std(), emodes, evals, kwargs['medial'].astype(bool)
+    options = dict(per_spectrum=0.95, find_group_only=True)
+    assert geometry.truncate_emodes(*args, **options) == 2
+    assert geometry.truncate_emodes(*args, **options, demean=False) > 2
 
 
 def test_mass_needs_a_surface(uneven_surface):
