@@ -7,7 +7,7 @@ sys.path[:0] = [os.path.abspath('..'), os.path.abspath('.')]
 project = 'eigenstrapping'
 author = 'Systems Neuroscience Group Newcastle'
 copyright = '2023, eigenstrapping devs'
-release = '0.0.2'
+release = '0.2'
 language = 'en'
 master_doc = 'index'
 

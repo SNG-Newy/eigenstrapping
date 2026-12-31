@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2 (1 January 2027)
 
 ### Changed
 
@@ -22,7 +22,6 @@
 - `rescale_exponent` in `SurfaceEigenstrapping`. The default of 1 is the published method.
 - `decomp_method='mass'` in `SurfaceEigenstrapping`, and `geometry.surface_mass_matrix`: calculates the coefficients with the mass matrix of the surface, in which the modes are orthonormal. The coefficients then do not depend on which other modes are used. The default is still ordinary least squares, as in the published method.
 - `rotations.rotate_coefficients`: rotates coefficients within each eigengroup.
-- `lean-pkg`: proofs of the theoretical results in Lean 4. Its `README.md` lists each result, the theorem that proves it, and what is taken as given.
 
 ### Fixed
 

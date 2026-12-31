@@ -50,9 +50,9 @@ the map should not differ systematically between regions. Only the map being ran
 meet this condition.
 
 The proofs are written in `Lean 4 <https://lean-lang.org/>`_, which checks every step, and are in
-`lean-pkg <https://github.com/SNG-Newy/eigenstrapping/tree/main/lean-pkg>`_. The
-`README <https://github.com/SNG-Newy/eigenstrapping/blob/main/lean-pkg/README.md>`_ there lists
-what is proved, what is taken as given, and how to build it. The Python package does not need Lean.
+`eigenstrapping-analysis <https://github.com/SNG-Newy/eigenstrapping-analysis/tree/main/lean-pkg>`_. The
+`README <https://github.com/SNG-Newy/eigenstrapping-analysis/blob/main/lean-pkg/README.md>`_ there lists
+what is proved, what is taken as given, and how to build it.
 
 
 Installation Guide
@@ -131,7 +131,7 @@ And if you use the Heat Kernel for Geodesics method in ``eigenstrapping.geometry
 License information
 -------------------
 
-``eigenstrapping``, including its documentation and the Lean proofs, is licensed under the
+``eigenstrapping``, including its documentation, is licensed under the
 Creative Commons Attribution-NonCommercial 4.0 International License (``CC BY-NC 4.0``).
 The full text is in the `LICENSE <https://github.com/SNG-Newy/eigenstrapping/blob/main/LICENSE>`_ file.
 
