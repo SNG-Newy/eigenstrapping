@@ -12,6 +12,7 @@
 - `geometry.gen_eigensamples` respects `seed` and uses a separate random stream for each surrogate.
 - `netneurotools` and `parspin` are no longer needed. Current versions of `netneurotools` do not have a module that both used, so `eigenstrapping` could not be imported after a new installation. `spatial.make_correlated_xy` gives the same vectors for the same seed, and warns if it cannot reach the requested correlation.
 - `neuromaps` 0.0.7 or later is needed, since earlier versions do not work with current versions of SciPy.
+- Amplitude adjustment in `VolumetricEigenstrapping` gives surrogates the values of the original map, as in the published method and `SurfaceEigenstrapping`. Before, they had the values of the map reconstructed from the modes, which has a lower variance. This changes surrogates made with the default options ([#15](https://github.com/SNG-Newy/eigenstrapping/issues/15)).
 
 ### Added
 

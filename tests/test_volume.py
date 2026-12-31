@@ -143,6 +143,15 @@ def test_plots(volume):
     eig.surfplot(data)
 
 
+def test_amplitude_adjustment_and_residuals(volume):
+    fname, _, data = volume
+    eig = VolumetricEigenstrapping(data, fname, label=17, num_modes=20, seed=0)
+    adjusted = eig(n=2)
+    assert np.allclose(np.sort(adjusted), np.sort(data))
+    permuted = VolumetricEigenstrapping(data, fname, label=17, evals=eig.evals, emodes=eig.emodes, seed=0, permute=True)(n=2)
+    assert np.allclose(np.sort(permuted - adjusted), np.sort(data - eig.reconstructed_data))
+
+
 def test_matrix_separate_accepts_one_map(volume):
     fname, _, data = volume
     eig = VolumetricEigenstrapping(data, fname, label=17, num_modes=20)

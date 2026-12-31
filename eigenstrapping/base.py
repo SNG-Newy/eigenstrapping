@@ -974,11 +974,11 @@ class VolumetricEigenstrapping:
             coefficients and keeping the original eigenmodes. This is how it
             is computed, as it is much faster. The new eigenmodes themselves
             are given by `generate(output_modes=True)`
-        - resamples the null data by performing rank-ordering to replicate
-            the reconstructed data term, then adds the noise term back into the
-            null data to produce a surrogate that replicates the original
-            variance of the empirical data.
+        - replaces the values of the null data with those of the original data
+            in the same rank order (amplitude adjustment)
             * Default behavior. Set `resample=False` to not do it.
+        - adds the residuals of the decomposition in random order, if 
+            `permute=True`
     
     References
     ----------
@@ -1313,7 +1313,7 @@ class VolumetricEigenstrapping:
         surrogate = self._emodes @ self._rotate_coeffs(coeffs) + self.data_mean
         
         if self.resample:
-            surrogate[surrogate.argsort()] = np.sort(self.reconstructed_data)
+            surrogate[surrogate.argsort()] = np.sort(self.masked_data)
             
         if self.permute:
             surrogate = surrogate + self._rs.permutation(self.residuals)
