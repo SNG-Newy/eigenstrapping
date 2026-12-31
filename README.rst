@@ -26,7 +26,7 @@ Documentation can be found `here <https://eigenstrapping.readthedocs.io/en/lates
 
 Now in Imaging Neuroscience! `<https://doi.org/10.1162/IMAG.a.71>`_
 
-.. image:: ./docs/_static/main_figure.jpg
+.. image:: https://raw.githubusercontent.com/SNG-Newy/eigenstrapping/main/docs/_static/main_figure.jpg
   :scale: 20%
   :align: center
 
