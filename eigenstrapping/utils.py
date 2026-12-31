@@ -211,7 +211,7 @@ def reconstruct_data(coeffs, eigenmodes):
     
     return new_data.squeeze()
     
-def eigen_decomposition(data, eigenmodes, method='matrix'):
+def eigen_decomposition(data, eigenmodes, method='matrix', mass=None):
     """
     Decompose data using eigenmodes and calculate the coefficient of 
     contribution of each vector
@@ -224,7 +224,11 @@ def eigen_decomposition(data, eigenmodes, method='matrix'):
         N = number of vertices, M = number of eigenmodes
     method : string
         method of calculation of coefficients: 'matrix', 'matrix_separate', 
-        'regression'
+        'regression' or 'mass'. The first three are ordinary least squares, in
+        which every vertex counts equally. 'mass' weights the fit with `mass`.
+    mass : np.ndarray or sparse matrix of shape (n_vertices, n_vertices), optional
+        Mass matrix of the surface, needed if `method` is 'mass'. See
+        :func:`eigenstrapping.geometry.surface_mass_matrix`
     
     Returns:
     -------
@@ -257,8 +261,15 @@ def eigen_decomposition(data, eigenmodes, method='matrix'):
         else:
             coeffs = np.linalg.lstsq(eigenmodes, data, rcond=None)[0]
             
+    elif method == 'mass':
+        if mass is None:
+            raise ValueError("`mass` must be given if `method` is 'mass'")
+        # the left side is the identity for modes solved with the same matrix
+        weighted = mass @ eigenmodes
+        coeffs = np.linalg.solve(weighted.T @ eigenmodes, weighted.T @ data)
+            
     else:
-        raise ValueError("Accepted methods for decomposition are 'matrix', and 'regression'")
+        raise ValueError("Accepted methods for decomposition are 'matrix', 'regression' and 'mass'")
                 
     return coeffs
 

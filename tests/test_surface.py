@@ -190,3 +190,38 @@ def test_homogeneity_test(sphere):
 def test_compare_maps_both_reports_larger_p(monkeypatch):
     monkeypatch.setattr(stats, 'compare_maps', lambda src, trg, nulls: (0.3, {'a': 0.01, 'b': 0.2}[nulls]))
     assert stats.compare_maps_both('x', 'y', 'a', 'b') == (0.3, 0.2, (0.01, 0.2))
+
+
+@pytest.fixture(scope='module')
+def uneven_surface(sphere, tmp_path_factory):
+    """ellipsoid with a hole and unequal vertex areas, with modes calculated by the toolbox"""
+    kwargs, xyz, _ = sphere
+    img = nib.load(kwargs['surface'])
+    img.darrays[0].data = (RADIUS * xyz * [1, 1, 3]).astype('float32')
+    fname = str(tmp_path_factory.mktemp('surf') / 'ellipsoid.surf.gii')
+    nib.save(img, fname)
+    mask = (xyz[:, 0] < 0.8).astype(int)
+    evals, emodes = geometry.calc_surface_eigenmodes(fname, mask, num_modes=35)
+    return dict(surface=fname, medial=mask), evals, emodes
+
+
+def test_mass_coefficients_ignore_mean_and_other_modes(uneven_surface):
+    kwargs, evals, emodes = uneven_surface
+    beta = np.random.default_rng(0).standard_normal(24)
+    data = emodes[:, :24] @ beta + 3 * emodes[:, 30] + 0.1
+    kwargs = dict(kwargs, evals=evals[:24], emodes=emodes[:, :24])
+
+    eig = SurfaceEigenstrapping(data, decomp_method='mass', **kwargs)
+    assert np.allclose(eig._emodes.T @ eig.mass @ eig._emodes, np.eye(24), atol=1e-4)
+    assert np.allclose(eig.coeffs, beta, atol=1e-3)
+    assert np.sum(np.isfinite(eig(n=2)), axis=1).tolist() == [kwargs['medial'].sum()] * 2
+    # least squares does not separate them
+    assert not np.allclose(SurfaceEigenstrapping(data, **kwargs).coeffs, beta, atol=0.1)
+
+
+def test_mass_needs_a_surface(uneven_surface):
+    kwargs, evals, emodes = uneven_surface
+    with pytest.raises(ValueError, match='`surface` must be given'):
+        SurfaceEigenstrapping(emodes[:, 0], evals=evals, emodes=emodes, medial=kwargs['medial'], decomp_method='mass')
+    with pytest.raises(ValueError, match='only available for surfaces'):
+        VolumetricEigenstrapping(None, 'volume.nii.gz', decomp_method='mass')
