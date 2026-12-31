@@ -13,7 +13,8 @@ description = "For generating surrogate brain maps with spatial autocorrelation 
 authors = [
     {name = "Nikitas C. Koussis", email = "nikitas.koussis@gmail.com"},
 ]
-license = { file = "LICENSE" }
+readme = "README.rst"
+dynamic = ["license"]
 dependencies = [
   "brainspace",
   "joblib",
@@ -35,7 +36,6 @@ maintainers = [
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
-  "License :: Free for non-commercial use",
   "Programming Language :: Python :: 3 :: Only"
 ]
 
