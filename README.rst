@@ -2,7 +2,7 @@
 |
 
 .. image:: https://zenodo.org/badge/710175458.svg
-  :target: https://zenodo.org/doi/10.5281/zenodo.10583040
+  :target: https://zenodo.org/doi/10.5281/zenodo.10218973
   :alt: Zenodo DOI
 
 .. image:: https://img.shields.io/pypi/v/eigenstrapping
