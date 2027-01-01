@@ -29,6 +29,11 @@ def ellipsoid():
     return surface, make, (evals, emodes, area), z
 
 
+def test_fsaverage5_without_its_medial_wall_gets_960_modes():
+    # 9,354 vertices on the left and 9,361 on the right, and room for a few hundred more without data
+    assert [auto._complete_groups(n) for n in (9361, 9354, 8900)] == [30, 30, 30]
+
+
 def test_modes_solve_the_generalised_eigenproblem(ellipsoid):
     surface, _, (evals, emodes, area), _ = ellipsoid
     stiffness, _ = auto._stiffness_and_mass(*surface)

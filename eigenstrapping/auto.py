@@ -286,8 +286,11 @@ def _stiffness_and_mass(vertices, faces):
 
 
 def _complete_groups(n_vertices):
-    """Number of eigengroups that a mesh of this size can represent well"""
-    return min(MAX_GROUPS, int(np.sqrt(n_vertices / 10 + 1)) - 1)
+    """
+    Number of eigengroups that a mesh of this size can represent well, at about
+    9 vertices per mode. fsaverage5 without its medial wall has enough for all 30
+    """
+    return min(MAX_GROUPS, int(np.sqrt(n_vertices / 9 + 1)) - 1)
 
 
 def surface_modes(vertices, faces, n_groups=None):
