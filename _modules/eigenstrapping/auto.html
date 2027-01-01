@@ -363,8 +363,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_complete_groups</span><span class="p">(</span><span class="n">n_vertices</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Number of eigengroups that a mesh of this size can represent well"""</span>
-    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">MAX_GROUPS</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_vertices</span> <span class="o">/</span> <span class="mi">10</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Number of eigengroups that a mesh of this size can represent well, at about</span>
+<span class="sd">    9 vertices per mode. fsaverage5 without its medial wall has enough for all 30</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">MAX_GROUPS</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_vertices</span> <span class="o">/</span> <span class="mi">9</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="surface_modes">
