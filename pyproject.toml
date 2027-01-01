@@ -54,6 +54,9 @@ test = [
   "pytest-cov",
 ]
 
+[project.scripts]
+eigenstrapping-compare = "eigenstrapping.auto:main"
+
 [project.urls]
 Source = "https://github.com/SNG-newy/eigenstrapping"
 Documentation = "https://github.com/SNG-newy/eigenstrapping"

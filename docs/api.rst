@@ -25,6 +25,23 @@ Reference API
    eigenstrapping.SurfaceEigenstrapping
    eigenstrapping.VolumetricEigenstrapping
    
+.. _ref_auto::
+
+:mod:`eigenstrapping.auto` - Automatic test of two maps
+-------------------------------------------------------
+.. automodule:: eigenstrapping.auto
+   :no-members:
+   :no-inherited-members:
+
+.. currentmodule:: eigenstrapping.auto
+
+.. autosummary::
+   :template: function.rst
+   :toctree: generated/
+
+   eigenstrapping.auto.compare_maps_auto
+   eigenstrapping.auto.surface_modes
+
 .. _ref_dataio::
    
 :mod:`eigenstrapping.dataio` - Data helpers

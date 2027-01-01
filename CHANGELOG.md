@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `compare_maps_auto`: tests whether two maps are associated, with no settings to choose. It randomises each map in turn and reports the larger p-value, estimates the spectrum from the maps in place of `rescale_exponent`, finds missing data, and tests both maps for homogeneity. Unless at least one map clearly passes, the association also has to hold evenly over 24 regions of the surface.
+- `compare_maps.py`: the same test as a command that runs from a copy of the repository, without installing the toolbox. It needs only NumPy, SciPy and NiBabel. After installation the command is `eigenstrapping-compare`.
+
 ## 0.2 (1 January 2027)
 
 ### Changed
