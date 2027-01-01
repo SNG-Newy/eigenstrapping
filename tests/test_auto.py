@@ -132,8 +132,10 @@ def test_eta_is_the_margin_of_a_significant_result(ellipsoid):
     a, b = make(4, 2)
     strong = compare_maps_auto(a, a + 0.2 * b, surface, n=99)
     assert strong.pvalue == 0.01 and strong.eta > 1
+    assert f'eta* = {strong.eta:.2f}' in str(strong) and f'{(1 + strong.eta)**0.5:.2f} times as large' in str(strong)
     none = compare_maps_auto(a, b, surface, n=99)
     assert none.pvalue > 0.05 and none.eta == 0
+    assert 'No eta* is given' in str(none) and 'eta* =' not in str(none)
 
 
 @pytest.mark.parametrize('case, message', [

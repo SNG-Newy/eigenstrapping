@@ -64,8 +64,11 @@ class AutoResult:
         Neither map clearly passed the homogeneity test (both p-values are at
         most 0.3), so the association also had to hold evenly over the surface
     eta : float
-        Shared heterogeneity that would be needed to explain the correlation.
-        Zero if the correlation is not significant
+        How strong heterogeneity shared by the maps would have to be to explain
+        the correlation without any association: the variance of correlations
+        between unrelated maps would be ``1 + eta`` times that in the
+        surrogates. It is not an estimate of what the maps share. Zero if the
+        correlation is not significant
     slope : tuple of float
         Slope of the power spectrum of each map, estimated from the map
     explained : tuple of float
@@ -105,14 +108,16 @@ class AutoResult:
         lines = [f'r = {self.r:.3f}, p = {self.pvalue:.2g}', '']
         if significant:
             lines += ['The maps are more strongly correlated than expected from independent maps that',
-                      'are as smooth as these.']
-        elif max(self.pvalues) <= ALPHA:
-            lines += ['The result is inconclusive. The correlation is stronger than expected from even maps,',
-                      'but these maps are uneven and it does not hold evenly over the surface. A pattern',
-                      'of variance or smoothness that both maps share could explain it.']
+                      'are as smooth as these.', '', *self._explain_eta()]
         else:
-            lines += ['There is no evidence that the maps are associated. Independent maps that are as',
-                      'smooth as these often have a correlation of this size.']
+            if max(self.pvalues) <= ALPHA:
+                lines += ['The result is inconclusive. The correlation is stronger than expected from even maps,',
+                          'but these maps are uneven and it does not hold evenly over the surface. A pattern',
+                          'of variance or smoothness that both maps share could explain it.']
+            else:
+                lines += ['There is no evidence that the maps are associated. Independent maps that are as',
+                          'smooth as these often have a correlation of this size.']
+            lines += ['No eta* is given, because the result is not significant.']
 
         lines += ['', 'Checks']
         for name, p, slope in zip('AB', self.homogeneity, self.slope):
@@ -128,17 +133,33 @@ class AutoResult:
                           *self.studentised)]
         elif min(self.homogeneity) <= CLEAR_PASS:
             lines += ['  One map is enough: the test is valid if the other one does not differ.']
-        if significant:
-            lines += [f'  Shared heterogeneity needed to explain the result: eta* = {self.eta:.2f}.']
         lines += [f'  Used {self.n_vertices:,} of {self.n_total:,} vertices, {self.n_modes} modes, and '
                   f'{self.n_surrogates:,} surrogates of each map.']
         lines += [f'  Note: {note}' for note in self.notes]
-
-        if significant:
-            lines += ['', 'What this does not show: one pair of maps cannot prove that the association is',
-                      'not caused by a pattern of variance or smoothness that both maps share. Replicate',
-                      'maps or data from single subjects are needed for that.']
         return '\n'.join(lines)
+
+    def _explain_eta(self):
+        """What eta says about a significant result, in words"""
+        if self.both_uneven:
+            against = ['  Neither map clearly passed the check for heterogeneity (see Checks), but the',
+                       '  association also holds evenly over the surface. That counts against 2, but does',
+                       '  not rule it out.']
+        else:
+            against = ['  2 needs both maps to be heterogeneous. At least one shows no clear sign of it',
+                       '  (see Checks). That counts against 2, but does not rule it out.']
+        return ['Two things can give a correlation like this',
+                '  1. The maps are truly associated.',
+                '  2. The maps are unrelated, but share heterogeneity: variance or smoothness that',
+                '     differs from place to place in the same way in both. The surrogates do not keep',
+                '     it, so they would understate how large chance correlations are.',
+                *against, '',
+                f'eta* = {self.eta:.2f}: how strong 2 would have to be',
+                f'  Correlations between unrelated maps would have to be {(1 + self.eta)**0.5:.2f} times as large as in',
+                f'  the surrogates (this number squared is 1 + eta*). The larger eta*, the harder your',
+                '  result is to explain in this way.',
+                '  eta* is not a measurement of what your maps share or of how strong a true',
+                '  association is, and it is not a correlation. One pair of maps cannot decide between',
+                '  1 and 2. Replicate maps or data from single subjects are needed for that.']
 
 
 # ------------------------------------------------------------------ input
@@ -529,7 +550,7 @@ def compare_maps_auto(map_a, map_b, surface, modes_file=None, n=1000, seed=0):
     evidence that they are not associated.
 
     No test of one pair of maps can rule out every kind of shared heterogeneity.
-    `eta` is the amount that would be needed to explain the result.
+    `eta` is how strong it would have to be to explain the result.
     """
     vertices, faces = read_surface(surface)
     if len(vertices) < MIN_VERTICES:

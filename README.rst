@@ -55,9 +55,12 @@ steps are described in ``compare_maps_auto``, which does the same in Python: ::
     print(compare_maps_auto(map_a, map_b, surface))
 
 One pair of maps cannot show that an association is not caused by a pattern of variance or
-smoothness that both maps share. The result includes how strong such a pattern would have to be. If
-neither map is homogeneous the test has less power, and a large p-value is weak evidence against an
-association.
+smoothness that both maps share. For a significant result, the output therefore gives ``eta*``: how
+strong that pattern would have to be to explain the result without any association. Correlations
+between unrelated maps would have to be ``sqrt(1 + eta*)`` times as large as in the surrogates.
+``eta*`` does not measure what the maps share or how strong a true association is, and it is not a
+correlation. If neither map is homogeneous the test has less power, and a large p-value is weak
+evidence against an association.
 
 If you do not have a surface file, `neuromaps <https://netneurolab.github.io/neuromaps/>`_ can
 download the standard ones. To compare many maps on one surface, add ``--modes modes.npz`` to keep
