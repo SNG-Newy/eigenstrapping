@@ -1,0 +1,776 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eigenstrapping.auto &mdash; eigenstrapping 0.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=d2d258e8" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/theme_overrides.css?v=a88dee72" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=10f1778b"></script>
+      <script src="../../_static/doctools.js?v=9a2dae69"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            eigenstrapping
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../getting_started.html">Getting Started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../references.html">References</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Reference API</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">eigenstrapping</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">eigenstrapping.auto</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for eigenstrapping.auto</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""</span>
+<span class="sd">Test the association between two brain maps, with no settings to choose.</span>
+
+<span class="sd">This file needs only NumPy, SciPy and NiBabel, and imports nothing else from</span>
+<span class="sd">``eigenstrapping``. It can therefore run as a command from a copy of the</span>
+<span class="sd">repository, without installing the toolbox: ::</span>
+
+<span class="sd">    python compare_maps.py map_a.func.gii map_b.func.gii surface.surf.gii</span>
+<span class="sd">"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Tuple</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">nibabel</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.sparse</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.cluster.vq</span><span class="w"> </span><span class="kn">import</span> <span class="n">kmeans2</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.csgraph</span><span class="w"> </span><span class="kn">import</span> <span class="n">connected_components</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">eigsh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.special</span><span class="w"> </span><span class="kn">import</span> <span class="n">digamma</span><span class="p">,</span> <span class="n">logsumexp</span><span class="p">,</span> <span class="n">polygamma</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'compare_maps_auto'</span><span class="p">,</span> <span class="s1">'surface_modes'</span><span class="p">,</span> <span class="s1">'AutoResult'</span><span class="p">]</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># Fixed by the method, not meant to be tuned. See the notes of `compare_maps_auto`.</span>
+<span class="n">ALPHA</span> <span class="o">=</span> <span class="mf">0.05</span>            <span class="c1"># level of the wording, and of the quantile in eta*</span>
+<span class="n">MAX_GROUPS</span> <span class="o">=</span> <span class="mi">30</span>         <span class="c1"># eigengroups, 960 modes</span>
+<span class="n">N_REGIONS</span> <span class="o">=</span> <span class="mi">24</span>          <span class="c1"># regions of the homogeneity test and the studentised statistic</span>
+<span class="n">CLEAR_PASS</span> <span class="o">=</span> <span class="mf">0.3</span>        <span class="c1"># a map counts as homogeneous only if its homogeneity test has a larger p-value</span>
+<span class="n">MIN_VERTICES</span> <span class="o">=</span> <span class="mi">800</span>
+<span class="n">FLAT_PATCH</span> <span class="o">=</span> <span class="mf">0.01</span>       <span class="c1"># share of the surface above which a patch of equal values is missing data</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AutoResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Result of :func:`compare_maps_auto`. Printing it gives a summary in words.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    r : float</span>
+<span class="sd">        Pearson correlation of the two maps</span>
+<span class="sd">    r_modes : float</span>
+<span class="sd">        The same for the part of both maps that the modes describe. The test is</span>
+<span class="sd">        about this value, which is close to `r` unless a map has much fine detail</span>
+<span class="sd">    pvalue : float</span>
+<span class="sd">        P-value of the test, two-sided</span>
+<span class="sd">    pvalues : tuple of float</span>
+<span class="sd">        P-values of `r` with the first and with the second map randomised</span>
+<span class="sd">    homogeneity : tuple of float</span>
+<span class="sd">        P-value of the homogeneity test of each map</span>
+<span class="sd">    studentised : tuple of float</span>
+<span class="sd">        P-values of the studentised correlation with each map randomised. They</span>
+<span class="sd">        count towards `pvalue` only if `both_uneven` is True</span>
+<span class="sd">    both_uneven : bool</span>
+<span class="sd">        Neither map clearly passed the homogeneity test (both p-values are at</span>
+<span class="sd">        most 0.3), so the association also had to hold evenly over the surface</span>
+<span class="sd">    eta : float</span>
+<span class="sd">        Shared heterogeneity that would be needed to explain the correlation.</span>
+<span class="sd">        Zero if the correlation is not significant</span>
+<span class="sd">    slope : tuple of float</span>
+<span class="sd">        Slope of the power spectrum of each map, estimated from the map</span>
+<span class="sd">    explained : tuple of float</span>
+<span class="sd">        Share of the variance of each map that the modes describe</span>
+<span class="sd">    n_modes : int</span>
+<span class="sd">        Number of modes of the surface. Fewer than 960 only if the mesh is coarse</span>
+<span class="sd">    n_vertices, n_total : int</span>
+<span class="sd">        Number of vertices used, and of the whole surface</span>
+<span class="sd">    n_surrogates, seed : int</span>
+<span class="sd">        Number of surrogates of each map, and the seed</span>
+<span class="sd">    notes : list of str</span>
+<span class="sd">        Remarks about the data</span>
+<span class="sd">    """</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">r_modes</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">pvalue</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">pvalues</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">homogeneity</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">studentised</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">both_uneven</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">slope</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">explained</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">n_modes</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">n_vertices</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">n_total</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">n_surrogates</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">notes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Result as a dictionary of plain Python numbers, for example to save as JSON"""</span>
+        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">significant</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pvalue</span> <span class="o">&lt;=</span> <span class="n">ALPHA</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'r = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">r</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="s1">, p = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">pvalue</span><span class="si">:</span><span class="s1">.2g</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="s1">''</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">significant</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'The maps are more strongly correlated than expected from independent maps that'</span><span class="p">,</span>
+                      <span class="s1">'are as smooth as these.'</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pvalues</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">ALPHA</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'The result is inconclusive. The correlation is stronger than expected from even maps,'</span><span class="p">,</span>
+                      <span class="s1">'but these maps are uneven and it does not hold evenly over the surface. A pattern'</span><span class="p">,</span>
+                      <span class="s1">'of variance or smoothness that both maps share could explain it.'</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'There is no evidence that the maps are associated. Independent maps that are as'</span><span class="p">,</span>
+                      <span class="s1">'smooth as these often have a correlation of this size.'</span><span class="p">]</span>
+
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">''</span><span class="p">,</span> <span class="s1">'Checks'</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">slope</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="s1">'AB'</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">homogeneity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">slope</span><span class="p">):</span>
+            <span class="n">verdict</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'differ between regions'</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&lt;=</span> <span class="n">ALPHA</span> <span class="k">else</span> <span class="s1">'may differ between regions'</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&lt;=</span> <span class="n">CLEAR_PASS</span>
+                       <span class="k">else</span> <span class="s1">'show no sign of differing between regions'</span><span class="p">)</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'  Map </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">: variance and smoothness </span><span class="si">{</span><span class="n">verdict</span><span class="si">}</span><span class="s1"> (p = </span><span class="si">{</span><span class="n">p</span><span class="si">:</span><span class="s1">.2g</span><span class="si">}</span><span class="s1">).'</span><span class="p">,</span>
+                      <span class="sa">f</span><span class="s1">'         Spectral slope </span><span class="si">{</span><span class="n">slope</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">.'</span><span class="p">]</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'  p-value with map A randomised </span><span class="si">{:.2g}</span><span class="s1">, with map B randomised </span><span class="si">{:.2g}</span><span class="s1">. The larger counts.'</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">pvalues</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">both_uneven</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'  Neither map is clearly even, so the association also had to hold evenly over'</span><span class="p">,</span>
+                      <span class="s1">'  the surface: p = </span><span class="si">{:.2g}</span><span class="s1"> and </span><span class="si">{:.2g}</span><span class="s1">. The largest p-value is reported.'</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                          <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">studentised</span><span class="p">)]</span>
+        <span class="k">elif</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">homogeneity</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">CLEAR_PASS</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">'  One map is enough: the test is valid if the other one does not differ.'</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">significant</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'  Shared heterogeneity needed to explain the result: eta* = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">eta</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">.'</span><span class="p">]</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'  Used </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> of </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_total</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> vertices, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_modes</span><span class="si">}</span><span class="s1"> modes, and '</span>
+                  <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_surrogates</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> surrogates of each map.'</span><span class="p">]</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'  Note: </span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s1">'</span> <span class="k">for</span> <span class="n">note</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">notes</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">significant</span><span class="p">:</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s1">''</span><span class="p">,</span> <span class="s1">'What this does not show: one pair of maps cannot prove that the association is'</span><span class="p">,</span>
+                      <span class="s1">'not caused by a pattern of variance or smoothness that both maps share. Replicate'</span><span class="p">,</span>
+                      <span class="s1">'maps or data from single subjects are needed for that.'</span><span class="p">]</span>
+        <span class="k">return</span> <span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+
+
+<span class="c1"># ------------------------------------------------------------------ input</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_map</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Get one brain map as a vector.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    x : array_like or str or os.PathLike</span>
+<span class="sd">        Values, or the name of a GIFTI, FreeSurfer (``.mgh``, ``.mgz`` or</span>
+<span class="sd">        morphometry such as ``lh.thickness``), ``.npy``, ``.txt`` or ``.csv`` file</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    np.ndarray of shape (n_vertices,)</span>
+<span class="sd">    """</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s1">'the map'</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">)):</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">_existing</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">ending</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">ending</span> <span class="o">==</span> <span class="s1">'.npy'</span><span class="p">:</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">ending</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'.txt'</span><span class="p">,</span> <span class="s1">'.csv'</span><span class="p">,</span> <span class="s1">'.tsv'</span><span class="p">,</span> <span class="s1">'.1d'</span><span class="p">):</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">genfromtxt</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">delimiter</span><span class="o">=</span><span class="p">{</span><span class="s1">'.csv'</span><span class="p">:</span> <span class="s1">','</span><span class="p">,</span> <span class="s1">'.tsv'</span><span class="p">:</span> <span class="s1">'</span><span class="se">\t</span><span class="s1">'</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ending</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.dscalar.nii'</span><span class="p">,</span> <span class="s1">'.dtseries.nii'</span><span class="p">,</span> <span class="s1">'.dlabel.nii'</span><span class="p">,</span> <span class="s1">'.pscalar.nii'</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> is a CIFTI file. Extract one hemisphere first, for example: '</span>
+                             <span class="sa">f</span><span class="s1">'wb_command -cifti-separate </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1"> COLUMN -metric CORTEX_LEFT left.func.gii'</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">ending</span> <span class="o">==</span> <span class="s1">'.gii'</span><span class="p">:</span>
+            <span class="n">arrays</span> <span class="o">=</span> <span class="p">[</span><span class="n">array</span><span class="o">.</span><span class="n">data</span> <span class="k">for</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span><span class="o">.</span><span class="n">darrays</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">arrays</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> is not a brain map. Give the two maps first and the surface last'</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">array</span><span class="p">)</span> <span class="k">for</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">],</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">ending</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'.mgh'</span><span class="p">,</span> <span class="s1">'.mgz'</span><span class="p">,</span> <span class="s1">'.nii'</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.nii.gz'</span><span class="p">):</span>
+            <span class="n">image</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+            <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> is a volume. Project it onto the surface first'</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">dataobj</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">freesurfer</span><span class="o">.</span><span class="n">read_morph_data</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'cannot read a brain map from </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> must hold one map, but its shape is </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s1">. Save the map to be tested on its own'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_surface</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Get the vertices and triangles of a surface.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    x : tuple of array_like or str or os.PathLike</span>
+<span class="sd">        Vertices and faces, or the name of a GIFTI or FreeSurfer surface file</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    vertices : np.ndarray of shape (n_vertices, 3)</span>
+<span class="sd">    faces : np.ndarray of shape (n_faces, 3)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">)):</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">_existing</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s1">'.gii'</span><span class="p">:</span>
+                <span class="n">image</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="p">[</span><span class="n">image</span><span class="o">.</span><span class="n">agg_data</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'pointset'</span><span class="p">,</span> <span class="s1">'triangle'</span><span class="p">)]</span>
+                <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">x</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'no vertices or triangles'</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="n">nib</span><span class="o">.</span><span class="n">freesurfer</span><span class="o">.</span><span class="n">read_geometry</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'cannot read a surface from </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s1">. Maps and surfaces are separate files: give the '</span>
+                             <span class="s1">'surface last'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span> <span class="o">=</span> <span class="n">x</span>
+    <span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">faces</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">vertices</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">faces</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">faces</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'the surface must have vertices and faces with three columns each'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_existing</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'no such file: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_edges</span><span class="p">(</span><span class="n">faces</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Each edge of the mesh once"""</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">faces</span><span class="p">[:,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]],</span> <span class="n">faces</span><span class="p">[:,</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]],</span> <span class="n">faces</span><span class="p">[:,</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">]]])</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">edges</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_components</span><span class="p">(</span><span class="n">edges</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="n">graph</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">coo_matrix</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">edges</span><span class="p">)),</span> <span class="p">(</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])),</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">connected_components</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">directed</span><span class="o">=</span><span class="kc">False</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_data</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Vertices where the map has data. Values that are not finite are missing, and</span>
+<span class="sd">    so are large patches where the map is flat, such as a medial wall set to zero.</span>
+<span class="sd">    """</span>
+    <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">finite</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">MIN_VERTICES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'map </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> has only </span><span class="si">{</span><span class="n">finite</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s1"> finite values'</span><span class="p">)</span>
+    <span class="n">tied</span> <span class="o">=</span> <span class="n">finite</span><span class="p">[</span><span class="n">edges</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]]</span> <span class="o">==</span> <span class="n">x</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]])</span>
+    <span class="n">patch</span> <span class="o">=</span> <span class="n">_components</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="n">tied</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">patch</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">finite</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span> <span class="o">/</span> <span class="n">area</span><span class="p">[</span><span class="n">finite</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">patch</span><span class="p">)</span>
+
+    <span class="c1"># a parcellated map is flat almost everywhere, not only in its largest patch</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">share</span><span class="p">,</span> <span class="n">share</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">others</span><span class="p">[(</span><span class="n">np</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">share</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">others</span> <span class="o">&gt;</span> <span class="mf">5e-4</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">others</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">flat</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">others</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'map </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> has the same value over whole regions, so it looks parcellated. '</span>
+                         <span class="s1">'This test needs the map before parcellation'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">finite</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">share</span><span class="p">[</span><span class="n">patch</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">FLAT_PATCH</span><span class="p">)</span>
+
+
+<span class="c1"># ------------------------------------------------------------------ surface</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stiffness_and_mass</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Linear finite elements: stiffness matrix, and the area that belongs to each vertex"""</span>
+    <span class="n">edge</span> <span class="o">=</span> <span class="p">[</span><span class="n">vertices</span><span class="p">[</span><span class="n">faces</span><span class="p">[:,</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">]]</span> <span class="o">-</span> <span class="n">vertices</span><span class="p">[</span><span class="n">faces</span><span class="p">[:,</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">3</span><span class="p">]]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)]</span>
+    <span class="n">area</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">edge</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">edge</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">proper</span> <span class="o">=</span> <span class="n">area</span> <span class="o">&gt;</span> <span class="mf">1e-12</span> <span class="o">*</span> <span class="n">area</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+    <span class="n">edge</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="n">faces</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span><span class="p">[</span><span class="n">proper</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">edge</span><span class="p">],</span> <span class="n">area</span><span class="p">[</span><span class="n">proper</span><span class="p">],</span> <span class="n">faces</span><span class="p">[</span><span class="n">proper</span><span class="p">]</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">faces</span><span class="p">[:,</span> <span class="n">i</span><span class="p">])</span>
+            <span class="n">columns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">faces</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])</span>
+            <span class="n">values</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">edge</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">edge</span><span class="p">[</span><span class="n">j</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">area</span><span class="p">))</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">))</span>
+    <span class="n">stiffness</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">columns</span><span class="p">))),</span> <span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">stiffness</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">faces</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">area</span> <span class="o">/</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">minlength</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_complete_groups</span><span class="p">(</span><span class="n">n_vertices</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Number of eigengroups that a mesh of this size can represent well"""</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">MAX_GROUPS</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_vertices</span> <span class="o">/</span> <span class="mi">10</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="surface_modes">
+<a class="viewcode-back" href="../../generated/eigenstrapping.auto.surface_modes.html#eigenstrapping.auto.surface_modes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">surface_modes</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">,</span> <span class="n">n_groups</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Calculate the geometric eigenmodes of a surface.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    vertices : np.ndarray of shape (n_vertices, 3)</span>
+<span class="sd">    faces : np.ndarray of shape (n_faces, 3)</span>
+<span class="sd">    n_groups : int, optional</span>
+<span class="sd">        Number of eigengroups. Group l has 2l + 1 modes. Default is 30 groups</span>
+<span class="sd">        (960 modes), or fewer if the mesh is too coarse for them</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    evals : np.ndarray of shape (n_modes,)</span>
+<span class="sd">        Eigenvalues, without the constant mode</span>
+<span class="sd">    emodes : np.ndarray of shape (n_vertices, n_modes)</span>
+<span class="sd">        Modes, orthonormal when weighted by vertex area</span>
+<span class="sd">    area : np.ndarray of shape (n_vertices,)</span>
+<span class="sd">        Area that belongs to each vertex</span>
+<span class="sd">    """</span>
+    <span class="n">n_groups</span> <span class="o">=</span> <span class="n">n_groups</span> <span class="ow">or</span> <span class="n">_complete_groups</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">))</span>
+    <span class="n">n_modes</span> <span class="o">=</span> <span class="p">(</span><span class="n">n_groups</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">stiffness</span><span class="p">,</span> <span class="n">area</span> <span class="o">=</span> <span class="n">_stiffness_and_mass</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">area</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'every vertex must belong to a triangle with an area'</span><span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">area</span><span class="p">)</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">diags</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">root</span><span class="p">)</span>
+    <span class="n">matrix</span> <span class="o">=</span> <span class="p">(</span><span class="n">scale</span> <span class="o">@</span> <span class="n">stiffness</span> <span class="o">@</span> <span class="n">scale</span><span class="p">)</span><span class="o">.</span><span class="n">tocsc</span><span class="p">()</span>
+    <span class="c1"># the shift makes the matrix invertible, and the fixed start makes the result repeatable</span>
+    <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span> <span class="o">=</span> <span class="n">eigsh</span><span class="p">((</span><span class="n">matrix</span> <span class="o">+</span> <span class="n">matrix</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">n_modes</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=-</span><span class="mi">4</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">area</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span>
+                          <span class="n">v0</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">area</span><span class="p">)))</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">evals</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">return</span> <span class="n">evals</span><span class="p">[</span><span class="n">order</span><span class="p">],</span> <span class="n">emodes</span><span class="p">[:,</span> <span class="n">order</span><span class="p">]</span> <span class="o">/</span> <span class="n">root</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">area</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_regions</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">n_regions</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Divide the surface into compact regions, the same ones every time"""</span>
+    <span class="n">centres</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(((</span><span class="n">vertices</span> <span class="o">-</span> <span class="n">vertices</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">argmax</span><span class="p">())]</span>
+    <span class="n">distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_regions</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">distance</span><span class="p">,</span> <span class="p">((</span><span class="n">vertices</span> <span class="o">-</span> <span class="n">vertices</span><span class="p">[</span><span class="n">centres</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]])</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">centres</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">distance</span><span class="o">.</span><span class="n">argmax</span><span class="p">()))</span>
+    <span class="k">return</span> <span class="n">kmeans2</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">vertices</span><span class="p">[</span><span class="n">centres</span><span class="p">],</span> <span class="n">minit</span><span class="o">=</span><span class="s1">'matrix'</span><span class="p">,</span> <span class="nb">iter</span><span class="o">=</span><span class="mi">50</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_totals</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Sparse matrix that adds up values within each region"""</span>
+    <span class="k">return</span> <span class="n">sp</span><span class="o">.</span><span class="n">csr_matrix</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">),</span> <span class="s1">'float32'</span><span class="p">),</span> <span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)))),</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_prepare</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">,</span> <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span><span class="p">,</span> <span class="n">area</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Everything about the surface that the test needs"""</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">_edges</span><span class="p">(</span><span class="n">faces</span><span class="p">)</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">vertices</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]]</span> <span class="o">-</span> <span class="n">vertices</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">region</span> <span class="o">=</span> <span class="n">_regions</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">N_REGIONS</span><span class="p">)</span>
+    <span class="n">within</span> <span class="o">=</span> <span class="p">(</span><span class="n">region</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]]</span> <span class="o">==</span> <span class="n">region</span><span class="p">[</span><span class="n">edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]])</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">length</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">d</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="n">d</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">evals</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)))]</span>
+    <span class="k">return</span> <span class="n">SimpleNamespace</span><span class="p">(</span>
+        <span class="n">area</span><span class="o">=</span><span class="n">area</span><span class="p">,</span> <span class="n">emodes</span><span class="o">=</span><span class="n">emodes</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">),</span> <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">,</span>
+        <span class="n">log_evals</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">evals</span> <span class="o">/</span> <span class="n">evals</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">group_evals</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">evals</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">/</span> <span class="n">evals</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">]),</span>
+        <span class="n">by_region</span><span class="o">=</span><span class="n">_totals</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="n">N_REGIONS</span><span class="p">),</span>
+        <span class="n">inner_edges</span><span class="o">=</span><span class="n">edges</span><span class="p">[</span><span class="n">within</span><span class="p">],</span> <span class="n">inner_length</span><span class="o">=</span><span class="n">length</span><span class="p">[</span><span class="n">within</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span>
+        <span class="n">edges_by_region</span><span class="o">=</span><span class="n">_totals</span><span class="p">(</span><span class="n">region</span><span class="p">[</span><span class="n">edges</span><span class="p">[</span><span class="n">within</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">N_REGIONS</span><span class="p">))</span>
+
+
+<span class="c1"># ------------------------------------------------------------------ test</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_coefficients</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surface</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Coefficients of a map, and the share of its variance that the modes describe"""</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">average</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">surface</span><span class="o">.</span><span class="n">area</span><span class="p">)</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">emodes</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">area</span> <span class="o">*</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">coeffs</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">((</span><span class="n">coeffs</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">area</span> <span class="o">*</span> <span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_spectrum</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">surface</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Relative SD of the coefficients within each eigengroup, from a smooth curve</span>
+<span class="sd">    through the power of the groups, and the slope of that curve. The curve is a</span>
+<span class="sd">    parabola on logarithmic axes, so a power law is a special case. Each group</span>
+<span class="sd">    counts by its share of the variance.</span>
+<span class="sd">    """</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">])</span>
+    <span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="n">coeffs</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">])</span>
+    <span class="n">usable</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">power</span> <span class="o">&gt;</span> <span class="mf">1e-10</span> <span class="o">*</span> <span class="n">power</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">centre</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">log_evals</span><span class="p">,</span> <span class="n">surface</span><span class="o">.</span><span class="n">group_evals</span>
+    <span class="n">curve</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">usable</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">half</span> <span class="o">=</span> <span class="n">size</span><span class="p">[</span><span class="n">usable</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="c1"># mean and variance of the logarithm of a mean of squares of normal variables</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">power</span><span class="p">[</span><span class="n">usable</span><span class="p">])</span> <span class="o">-</span> <span class="n">digamma</span><span class="p">(</span><span class="n">half</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">half</span><span class="p">)</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">half</span> <span class="o">*</span> <span class="n">power</span><span class="p">[</span><span class="n">usable</span><span class="p">]</span> <span class="o">/</span> <span class="n">polygamma</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">half</span><span class="p">))</span>
+        <span class="n">curvature</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+            <span class="n">curve</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyfit</span><span class="p">(</span><span class="n">centre</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span> <span class="n">y</span> <span class="o">-</span> <span class="n">curvature</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="n">weight</span> <span class="o">/</span> <span class="n">weight</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+            <span class="c1"># the power of a group is the mean of the curve over the group, not its value at the centre</span>
+            <span class="n">curvature</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
+                <span class="n">logsumexp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">curve</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">[</span><span class="n">k</span><span class="p">]])</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">curve</span><span class="p">,</span> <span class="n">centre</span><span class="p">[</span><span class="n">k</span><span class="p">]),</span> <span class="n">b</span><span class="o">=</span><span class="mi">1</span> <span class="o">/</span> <span class="n">size</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">usable</span><span class="p">])</span>
+    <span class="n">log_sd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">curve</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+    <span class="n">sd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">:</span>
+        <span class="n">sd</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">log_sd</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">-</span> <span class="n">log_sd</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="o">-</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
+    <span class="n">slope</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">average</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">polyder</span><span class="p">(</span><span class="n">curve</span><span class="p">),</span> <span class="n">centre</span><span class="p">),</span> <span class="n">weights</span><span class="o">=</span><span class="n">size</span> <span class="o">*</span> <span class="n">power</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sd</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">slope</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_standardise</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Columns with mean zero and length one"""</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">X</span> <span class="o">-</span> <span class="n">X</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">X</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">((</span><span class="n">X</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_statistics</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">surface</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""|r| of each column of `X` with `z`, and the same divided by its spread over regions"""</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">by_region</span> <span class="o">@</span> <span class="p">(</span><span class="n">_standardise</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="o">*</span> <span class="n">z</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">parts</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">r</span><span class="p">,</span> <span class="n">r</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">((</span><span class="n">parts</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unevenness</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">surface</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Log variance and log squared gradient of each column of `X` in each region"""</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">X</span> <span class="o">-</span> <span class="n">X</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">inner_edges</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">gradient</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">edges_by_region</span> <span class="o">@</span> <span class="p">(((</span><span class="n">X</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="n">X</span><span class="p">[</span><span class="n">j</span><span class="p">])</span> <span class="o">/</span> <span class="n">surface</span><span class="o">.</span><span class="n">inner_length</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">surface</span><span class="o">.</span><span class="n">by_region</span> <span class="o">@</span> <span class="n">X</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">gradient</span><span class="p">]))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_randomise</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">surface</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">rng</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Compare two maps, given by their coefficients, by randomising the first one,</span>
+<span class="sd">    and test whether the first one is homogeneous</span>
+<span class="sd">    """</span>
+    <span class="n">sd</span><span class="p">,</span> <span class="n">slope</span> <span class="o">=</span> <span class="n">_spectrum</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">a</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">/</span> <span class="n">sd</span><span class="p">[</span><span class="n">g</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">]</span>
+
+    <span class="n">x</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">emodes</span> <span class="o">@</span> <span class="n">a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">_standardise</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">emodes</span> <span class="o">@</span> <span class="n">b</span><span class="p">)</span>
+    <span class="n">observed</span> <span class="o">=</span> <span class="n">_statistics</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span>
+    <span class="n">surrogates</span><span class="p">,</span> <span class="n">features</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[</span><span class="n">_unevenness</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surface</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="mi">100</span><span class="p">):</span>
+        <span class="c1"># a uniform rotation of a vector is its length times a random direction</span>
+        <span class="n">B</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="n">start</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'float32'</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">g</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">groups</span><span class="p">,</span> <span class="n">length</span><span class="p">):</span>
+            <span class="n">B</span><span class="p">[</span><span class="n">g</span><span class="p">]</span> <span class="o">*=</span> <span class="n">size</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">B</span><span class="p">[</span><span class="n">g</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">Y</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">emodes</span> <span class="o">@</span> <span class="p">(</span><span class="n">B</span> <span class="o">*</span> <span class="n">sd</span><span class="p">)</span>
+        <span class="n">surrogates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_statistics</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">surface</span><span class="p">))</span>
+        <span class="n">features</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_unevenness</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span> <span class="n">surface</span><span class="p">))</span>
+
+    <span class="n">surrogates</span><span class="p">,</span> <span class="n">features</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span><span class="n">surrogates</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
+    <span class="n">pvalues</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="p">(</span><span class="n">surrogates</span> <span class="o">&gt;=</span> <span class="n">observed</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mf">1e-6</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="c1"># standardising over the map and its surrogates together keeps them exchangeable</span>
+    <span class="n">features</span> <span class="o">=</span> <span class="p">(</span><span class="n">features</span> <span class="o">-</span> <span class="n">features</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span> <span class="o">/</span> <span class="n">features</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">unevenness</span> <span class="o">=</span> <span class="p">(</span><span class="n">features</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">homogeneity</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="p">(</span><span class="n">unevenness</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">&gt;=</span> <span class="n">unevenness</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span> <span class="o">/</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">pvalues</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">studentised</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">pvalues</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">homogeneity</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">homogeneity</span><span class="p">),</span>
+                           <span class="n">quantile</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">surrogates</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">ALPHA</span><span class="p">)),</span> <span class="n">slope</span><span class="o">=</span><span class="n">slope</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_checksum</span><span class="p">(</span><span class="o">*</span><span class="n">arrays</span><span class="p">):</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">:</span>
+        <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_load_modes</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">checksum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Modes from a file written by `_save_modes`, or None if they belong to another surface or mask"""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">saved</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">saved</span><span class="p">[</span><span class="s1">'checksum'</span><span class="p">])</span> <span class="o">!=</span> <span class="n">checksum</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="n">saved</span><span class="p">[</span><span class="s1">'evals'</span><span class="p">],</span> <span class="n">saved</span><span class="p">[</span><span class="s1">'emodes'</span><span class="p">],</span> <span class="n">saved</span><span class="p">[</span><span class="s1">'area'</span><span class="p">]</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">BadZipFile</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s1"> was not written by this command, so it has been left as it is. '</span>
+                         <span class="s1">'Choose another name for the file of modes'</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+
+<div class="viewcode-block" id="compare_maps_auto">
+<a class="viewcode-back" href="../../generated/eigenstrapping.auto.compare_maps_auto.html#eigenstrapping.auto.compare_maps_auto">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_maps_auto</span><span class="p">(</span><span class="n">map_a</span><span class="p">,</span> <span class="n">map_b</span><span class="p">,</span> <span class="n">surface</span><span class="p">,</span> <span class="n">modes_file</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Test whether two brain maps are associated, without any settings to choose.</span>
+
+<span class="sd">    Everything that could be tuned is either set by a rule or estimated from the</span>
+<span class="sd">    maps, and the checks that the test depends on are part of it. The result</span>
+<span class="sd">    does not depend on which map is given first.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    map_a, map_b : array_like or str</span>
+<span class="sd">        One value per vertex of the surface, or the name of a file (GIFTI,</span>
+<span class="sd">        FreeSurfer, ``.npy``, ``.txt`` or ``.csv``). One hemisphere at a time</span>
+<span class="sd">    surface : str or tuple of (vertices, faces)</span>
+<span class="sd">        The surface that the maps are on, such as the pial or midthickness</span>
+<span class="sd">        surface, as a GIFTI or FreeSurfer file or as two arrays</span>
+<span class="sd">    modes_file : str, optional</span>
+<span class="sd">        File (``.npz``) in which to keep the modes of the surface. They are read</span>
+<span class="sd">        from it if they fit the surface and the missing vertices, and otherwise</span>
+<span class="sd">        calculated and saved. This saves time when many maps are compared</span>
+<span class="sd">    n : int, optional</span>
+<span class="sd">        Number of surrogates of each map. More make the p-value more precise,</span>
+<span class="sd">        and do not change what it means. Default 1000</span>
+<span class="sd">    seed : int, optional</span>
+<span class="sd">        Seed of the random numbers. Default 0, which gives the same result</span>
+<span class="sd">        every time</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    AutoResult</span>
+<span class="sd">        Print it for a summary in words</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The steps are:</span>
+
+<span class="sd">    1. Leave out vertices without data: values that are not finite, and flat</span>
+<span class="sd">       patches of more than 1% of the surface, such as a medial wall set to</span>
+<span class="sd">       zero. Keep the largest connected piece.</span>
+<span class="sd">    2. Calculate 960 modes (30 eigengroups) of that piece.</span>
+<span class="sd">    3. Describe both maps by these modes, and fit a smooth curve to the power</span>
+<span class="sd">       spectrum of each map. The curve sets the scale of the modes within each</span>
+<span class="sd">       eigengroup, in place of the exponent of 1 in the published method.</span>
+<span class="sd">    4. Randomise each map in turn and take the larger p-value for r.</span>
+<span class="sd">    5. Test each map for homogeneity with the same surrogates.</span>
+<span class="sd">    6. Unless at least one map clearly passes (p &gt; 0.3), also divide r by its</span>
+<span class="sd">       spread over 24 regions, and report the largest of the four p-values. The</span>
+<span class="sd">       level is high because a test that does not reject is weak evidence that a</span>
+<span class="sd">       map is homogeneous.</span>
+
+<span class="sd">    If either map is homogeneous and the maps are independent, the false</span>
+<span class="sd">    positive rate is at most the nominal level, up to the error in fitting the</span>
+<span class="sd">    curve. Step 6 cannot change that, because it only makes the p-value</span>
+<span class="sd">    larger. It allows for variance that is uneven in the same way in both maps,</span>
+<span class="sd">    and assumes that the regions are larger than the distance over which the</span>
+<span class="sd">    maps are correlated. This part was checked by simulation, not proved. It</span>
+<span class="sd">    also lowers the power, so a large p-value from two uneven maps is weak</span>
+<span class="sd">    evidence that they are not associated.</span>
+
+<span class="sd">    No test of one pair of maps can rule out every kind of shared heterogeneity.</span>
+<span class="sd">    `eta` is the amount that would be needed to explain the result.</span>
+<span class="sd">    """</span>
+    <span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span> <span class="o">=</span> <span class="n">read_surface</span><span class="p">(</span><span class="n">surface</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_VERTICES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'the surface has only </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">)</span><span class="si">}</span><span class="s1"> vertices, and at least </span><span class="si">{</span><span class="n">MIN_VERTICES</span><span class="si">}</span><span class="s1"> are needed'</span><span class="p">)</span>
+    <span class="n">maps</span> <span class="o">=</span> <span class="p">[</span><span class="n">read_map</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">map_a</span><span class="p">,</span> <span class="n">map_b</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="s1">'AB'</span><span class="p">,</span> <span class="n">maps</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">):</span>
+            <span class="n">hint</span> <span class="o">=</span> <span class="s1">'. It seems to hold both hemispheres: test them one at a time'</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">)</span> <span class="k">else</span> <span class="s1">''</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'map </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> values but the surface has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">)</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> vertices</span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span> <span class="ow">or</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">19</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'`n` must be a whole number of at least 19'</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+
+    <span class="n">_</span><span class="p">,</span> <span class="n">area</span> <span class="o">=</span> <span class="n">_stiffness_and_mass</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">)</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">_edges</span><span class="p">(</span><span class="n">faces</span><span class="p">)</span>
+    <span class="n">valid</span> <span class="o">=</span> <span class="p">(</span><span class="n">area</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">([</span><span class="n">_has_data</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="s1">'AB'</span><span class="p">,</span> <span class="n">maps</span><span class="p">)],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">inside</span> <span class="o">=</span> <span class="n">faces</span><span class="p">[</span><span class="n">valid</span><span class="p">[</span><span class="n">faces</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)]</span>
+    <span class="n">used</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)</span>
+    <span class="n">used</span><span class="p">[</span><span class="n">inside</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">piece</span> <span class="o">=</span> <span class="n">_components</span><span class="p">(</span><span class="n">_edges</span><span class="p">(</span><span class="n">inside</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">),</span> <span class="nb">int</span><span class="p">)</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="n">used</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">piece</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">piece</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">used</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">area</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">area</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">share</span> <span class="o">&lt;</span> <span class="mf">0.5</span> <span class="ow">or</span> <span class="n">keep</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">MIN_VERTICES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'both maps have data on only </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">share</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1">% of the surface (</span><span class="si">{</span><span class="n">keep</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1"> vertices). '</span>
+                         <span class="sa">f</span><span class="s1">'At least half of it and </span><span class="si">{</span><span class="n">MIN_VERTICES</span><span class="si">}</span><span class="s1"> vertices are needed. Use maps without a threshold'</span><span class="p">)</span>
+    <span class="n">notes</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">share</span> <span class="o">&lt;</span> <span class="mf">0.8</span><span class="p">:</span>
+        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">share</span><span class="p">)</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1">% of the surface has no data in one of the maps. The result is about '</span>
+                     <span class="s1">'the rest.'</span><span class="p">)</span>
+
+    <span class="n">index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span> <span class="o">=</span> <span class="n">vertices</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">index</span><span class="p">[</span><span class="n">faces</span><span class="p">[</span><span class="n">keep</span><span class="p">[</span><span class="n">faces</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)]]</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">maps</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">std</span><span class="p">(),</span> <span class="n">b</span><span class="o">.</span><span class="n">std</span><span class="p">())</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'a map has the same value everywhere'</span><span class="p">)</span>
+
+    <span class="n">checksum</span> <span class="o">=</span> <span class="n">_checksum</span><span class="p">(</span><span class="n">vertices</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">),</span> <span class="n">faces</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'int64'</span><span class="p">))</span>
+    <span class="n">modes_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">modes_file</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">modes_file</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">modes</span> <span class="o">=</span> <span class="n">_load_modes</span><span class="p">(</span><span class="n">modes_path</span><span class="p">,</span> <span class="n">checksum</span><span class="p">)</span> <span class="k">if</span> <span class="n">modes_path</span> <span class="ow">and</span> <span class="n">modes_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">modes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Calculating the modes of a surface with </span><span class="si">%s</span><span class="s1"> vertices. This takes seconds to minutes.'</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">vertices</span><span class="p">)</span><span class="si">:</span><span class="s1">,</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+        <span class="n">modes</span> <span class="o">=</span> <span class="n">surface_modes</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">modes_path</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">modes_path</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">savez</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">checksum</span><span class="o">=</span><span class="n">checksum</span><span class="p">,</span> <span class="n">evals</span><span class="o">=</span><span class="n">modes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">emodes</span><span class="o">=</span><span class="n">modes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">),</span> <span class="n">area</span><span class="o">=</span><span class="n">modes</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+    <span class="n">surface</span> <span class="o">=</span> <span class="n">_prepare</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">,</span> <span class="o">*</span><span class="n">modes</span><span class="p">)</span>
+
+    <span class="c1"># both use the same random numbers, so that the order of the maps does not matter</span>
+    <span class="p">(</span><span class="n">ca</span><span class="p">,</span> <span class="n">share_a</span><span class="p">),</span> <span class="p">(</span><span class="n">cb</span><span class="p">,</span> <span class="n">share_b</span><span class="p">)</span> <span class="o">=</span> <span class="p">(</span><span class="n">_coefficients</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">))</span>
+    <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="p">(</span><span class="n">_randomise</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">surface</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span> <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span> <span class="ow">in</span> <span class="p">((</span><span class="n">ca</span><span class="p">,</span> <span class="n">cb</span><span class="p">),</span> <span class="p">(</span><span class="n">cb</span><span class="p">,</span> <span class="n">ca</span><span class="p">)))</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">_standardise</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">@</span> <span class="n">_standardise</span><span class="p">(</span><span class="n">b</span><span class="p">))</span>
+    <span class="n">r_modes</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">_standardise</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">emodes</span> <span class="o">@</span> <span class="n">ca</span><span class="p">)</span> <span class="o">@</span> <span class="n">_standardise</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">emodes</span> <span class="o">@</span> <span class="n">cb</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">share_a</span><span class="p">,</span> <span class="n">share_b</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.8</span><span class="p">:</span>
+        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'the modes describe </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">share_a</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1">% of the variance of map A and </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">share_b</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1">% of '</span>
+                     <span class="sa">f</span><span class="s1">'map B. Finer detail is not tested. Without it, r = </span><span class="si">{</span><span class="n">r_modes</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="s1">.'</span><span class="p">)</span>
+    <span class="n">both_uneven</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">homogeneity</span><span class="p">,</span> <span class="n">second</span><span class="o">.</span><span class="n">homogeneity</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">CLEAR_PASS</span>
+    <span class="n">pvalue</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">r</span><span class="p">,</span> <span class="n">second</span><span class="o">.</span><span class="n">r</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">both_uneven</span><span class="p">:</span>
+        <span class="n">pvalue</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">pvalue</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">studentised</span><span class="p">,</span> <span class="n">second</span><span class="o">.</span><span class="n">studentised</span><span class="p">)</span>
+    <span class="n">eta</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">r_modes</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">quantile</span><span class="p">,</span> <span class="n">second</span><span class="o">.</span><span class="n">quantile</span><span class="p">))</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">pvalue</span> <span class="o">&lt;=</span> <span class="n">ALPHA</span> <span class="k">else</span> <span class="mf">0.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">pair</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">second</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">AutoResult</span><span class="p">(</span>
+        <span class="n">r</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">r_modes</span><span class="o">=</span><span class="n">r_modes</span><span class="p">,</span> <span class="n">pvalue</span><span class="o">=</span><span class="n">pvalue</span><span class="p">,</span> <span class="n">pvalues</span><span class="o">=</span><span class="n">pair</span><span class="p">(</span><span class="s1">'r'</span><span class="p">),</span> <span class="n">homogeneity</span><span class="o">=</span><span class="n">pair</span><span class="p">(</span><span class="s1">'homogeneity'</span><span class="p">),</span>
+        <span class="n">studentised</span><span class="o">=</span><span class="n">pair</span><span class="p">(</span><span class="s1">'studentised'</span><span class="p">),</span> <span class="n">both_uneven</span><span class="o">=</span><span class="n">both_uneven</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="n">eta</span><span class="p">,</span> <span class="n">slope</span><span class="o">=</span><span class="n">pair</span><span class="p">(</span><span class="s1">'slope'</span><span class="p">),</span>
+        <span class="n">explained</span><span class="o">=</span><span class="p">(</span><span class="n">share_a</span><span class="p">,</span> <span class="n">share_b</span><span class="p">),</span> <span class="n">n_modes</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">ca</span><span class="p">),</span> <span class="n">n_vertices</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">keep</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="n">n_total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">keep</span><span class="p">),</span>
+        <span class="n">n_surrogates</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span> <span class="n">notes</span><span class="o">=</span><span class="n">notes</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ command</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_demo</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Results for simulated maps on an ellipsoid: an independent pair and an associated pair"""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.spatial</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvexHull</span>
+
+    <span class="n">n</span> <span class="o">=</span> <span class="mi">3000</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">angle</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mi">5</span><span class="o">**</span><span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">points</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">angle</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">angle</span><span class="p">),</span> <span class="n">z</span><span class="p">]</span>
+    <span class="n">faces</span><span class="p">,</span> <span class="n">vertices</span> <span class="o">=</span> <span class="n">ConvexHull</span><span class="p">(</span><span class="n">points</span><span class="p">)</span><span class="o">.</span><span class="n">simplices</span><span class="p">,</span> <span class="n">points</span> <span class="o">*</span> <span class="p">[</span><span class="mi">45</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">50</span><span class="p">]</span>
+    <span class="n">evals</span><span class="p">,</span> <span class="n">emodes</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">surface_modes</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">)</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">evals</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">evals</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="p">(</span><span class="n">emodes</span> <span class="o">@</span> <span class="n">coeffs</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">for</span> <span class="n">title</span><span class="p">,</span> <span class="n">second</span> <span class="ow">in</span> <span class="p">((</span><span class="s1">'two independent maps'</span><span class="p">,</span> <span class="n">b</span><span class="p">),</span> <span class="p">(</span><span class="s1">'two associated maps'</span><span class="p">,</span> <span class="n">a</span> <span class="o">+</span> <span class="n">b</span><span class="p">)):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="se">\n</span><span class="s1">=== Simulated example: </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s1"> ===</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">compare_maps_auto</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">second</span><span class="p">,</span> <span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">faces</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Command line: compare two brain maps on a surface"""</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span>
+        <span class="n">description</span><span class="o">=</span><span class="s1">'Test whether two brain maps are associated. There is nothing to tune: everything is fixed or '</span>
+                    <span class="s1">'estimated from the maps, and the assumptions of the test are checked.'</span><span class="p">,</span>
+        <span class="n">epilog</span><span class="o">=</span><span class="s1">'Give one hemisphere at a time, with one value per vertex. Vertices without data can be NaN or zero.'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'map_a'</span><span class="p">,</span> <span class="n">nargs</span><span class="o">=</span><span class="s1">'?'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'first map (.gii, .mgh, .mgz, FreeSurfer morphometry, .npy, .txt or '</span>
+                                                  <span class="s1">'.csv)'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'map_b'</span><span class="p">,</span> <span class="n">nargs</span><span class="o">=</span><span class="s1">'?'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'second map'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'surface'</span><span class="p">,</span> <span class="n">nargs</span><span class="o">=</span><span class="s1">'?'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'surface that the maps are on (.surf.gii or FreeSurfer, for example '</span>
+                                                    <span class="s1">'lh.pial)'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'--modes'</span><span class="p">,</span> <span class="n">metavar</span><span class="o">=</span><span class="s1">'FILE'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'keep the modes of the surface in this .npz file, to save time '</span>
+                                                        <span class="s1">'when many maps are compared'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'--json'</span><span class="p">,</span> <span class="n">metavar</span><span class="o">=</span><span class="s1">'FILE'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'also save the result in this file'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'-n'</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'surrogates of each map (default </span><span class="si">%(default)s</span><span class="s1">)'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'--seed'</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'seed of the random numbers (default </span><span class="si">%(default)s</span><span class="s1">)'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'--demo'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s1">'store_true'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'run on simulated maps, to check that everything works'</span><span class="p">)</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">demo</span><span class="p">:</span>
+        <span class="n">_demo</span><span class="p">()</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">surface</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'give two maps and a surface, or --demo to try it on simulated maps'</span><span class="p">)</span>
+    <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s1">'</span><span class="si">%(message)s</span><span class="s1">'</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">compare_maps_auto</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">map_a</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">map_b</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">surface</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">modes</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Error: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s1">.'</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">json</span><span class="p">:</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">json</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">0</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">'__main__'</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, eigenstrapping devs.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

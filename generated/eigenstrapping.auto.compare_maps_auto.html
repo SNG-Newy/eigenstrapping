@@ -1,0 +1,196 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eigenstrapping.auto.compare_maps_auto &mdash; eigenstrapping 0.2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sg_gallery.css?v=d2d258e8" />
+      <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-binder.css?v=f4aeca0c" />
+      <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+      <link rel="stylesheet" type="text/css" href="../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/theme_overrides.css?v=a88dee72" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=10f1778b"></script>
+      <script src="../_static/doctools.js?v=9a2dae69"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="eigenstrapping.auto.surface_modes" href="eigenstrapping.auto.surface_modes.html" />
+    <link rel="prev" title="eigenstrapping.VolumetricEigenstrapping" href="eigenstrapping.VolumetricEigenstrapping.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            eigenstrapping
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../getting_started.html">Getting Started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Reference API</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping</span></code> - Null models</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../api.html#module-eigenstrapping.auto"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.auto</span></code> - Automatic test of two maps</a><ul class="current">
+<li class="toctree-l3 current"><a class="current reference internal" href="#">eigenstrapping.auto.compare_maps_auto</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#eigenstrapping.auto.compare_maps_auto"><code class="docutils literal notranslate"><span class="pre">compare_maps_auto()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="eigenstrapping.auto.surface_modes.html">eigenstrapping.auto.surface_modes</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.dataio"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.dataio</span></code> - Data helpers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.datasets"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.datasets</span></code> - Dataset fetchers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.fit"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.fit</span></code> - Variogram fits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.geometry"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.geometry</span></code> - Mesh and eigenmode functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.plotting"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.plotting</span></code> - Plotting functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.rotations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.rotations</span></code> - Random rotation functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.stats"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.stats</span></code> - Statistical functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#module-eigenstrapping.utils"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.utils</span></code> - Utility functions</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">eigenstrapping</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../api.html">Reference API</a></li>
+      <li class="breadcrumb-item active">eigenstrapping.auto.compare_maps_auto</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="eigenstrapping-auto-compare-maps-auto">
+<h1>eigenstrapping.auto.compare_maps_auto<a class="headerlink" href="#eigenstrapping-auto-compare-maps-auto" title="Link to this heading"></a></h1>
+<dl class="py function">
+<dt class="sig sig-object py" id="eigenstrapping.auto.compare_maps_auto">
+<span class="sig-prename descclassname"><span class="pre">eigenstrapping.auto.</span></span><span class="sig-name descname"><span class="pre">compare_maps_auto</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">map_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">map_b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">modes_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/eigenstrapping/auto.html#compare_maps_auto"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#eigenstrapping.auto.compare_maps_auto" title="Link to this definition"></a></dt>
+<dd><p>Test whether two brain maps are associated, without any settings to choose.</p>
+<p>Everything that could be tuned is either set by a rule or estimated from the
+maps, and the checks that the test depends on are part of it. The result
+does not depend on which map is given first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>map_a</strong> (<em>array_like</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – One value per vertex of the surface, or the name of a file (GIFTI,
+FreeSurfer, <code class="docutils literal notranslate"><span class="pre">.npy</span></code>, <code class="docutils literal notranslate"><span class="pre">.txt</span></code> or <code class="docutils literal notranslate"><span class="pre">.csv</span></code>). One hemisphere at a time</p></li>
+<li><p><strong>map_b</strong> (<em>array_like</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – One value per vertex of the surface, or the name of a file (GIFTI,
+FreeSurfer, <code class="docutils literal notranslate"><span class="pre">.npy</span></code>, <code class="docutils literal notranslate"><span class="pre">.txt</span></code> or <code class="docutils literal notranslate"><span class="pre">.csv</span></code>). One hemisphere at a time</p></li>
+<li><p><strong>surface</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em> of </em><em>(</em><em>vertices</em><em>, </em><em>faces</em><em>)</em>) – The surface that the maps are on, such as the pial or midthickness
+surface, as a GIFTI or FreeSurfer file or as two arrays</p></li>
+<li><p><strong>modes_file</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – File (<code class="docutils literal notranslate"><span class="pre">.npz</span></code>) in which to keep the modes of the surface. They are read
+from it if they fit the surface and the missing vertices, and otherwise
+calculated and saved. This saves time when many maps are compared</p></li>
+<li><p><strong>n</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of surrogates of each map. More make the p-value more precise,
+and do not change what it means. Default 1000</p></li>
+<li><p><strong>seed</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Seed of the random numbers. Default 0, which gives the same result
+every time</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Print it for a summary in words</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>AutoResult</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The steps are:</p>
+<ol class="arabic simple">
+<li><p>Leave out vertices without data: values that are not finite, and flat
+patches of more than 1% of the surface, such as a medial wall set to
+zero. Keep the largest connected piece.</p></li>
+<li><p>Calculate 960 modes (30 eigengroups) of that piece.</p></li>
+<li><p>Describe both maps by these modes, and fit a smooth curve to the power
+spectrum of each map. The curve sets the scale of the modes within each
+eigengroup, in place of the exponent of 1 in the published method.</p></li>
+<li><p>Randomise each map in turn and take the larger p-value for r.</p></li>
+<li><p>Test each map for homogeneity with the same surrogates.</p></li>
+<li><p>Unless at least one map clearly passes (p &gt; 0.3), also divide r by its
+spread over 24 regions, and report the largest of the four p-values. The
+level is high because a test that does not reject is weak evidence that a
+map is homogeneous.</p></li>
+</ol>
+<p>If either map is homogeneous and the maps are independent, the false
+positive rate is at most the nominal level, up to the error in fitting the
+curve. Step 6 cannot change that, because it only makes the p-value
+larger. It allows for variance that is uneven in the same way in both maps,
+and assumes that the regions are larger than the distance over which the
+maps are correlated. This part was checked by simulation, not proved. It
+also lowers the power, so a large p-value from two uneven maps is weak
+evidence that they are not associated.</p>
+<p>No test of one pair of maps can rule out every kind of shared heterogeneity.
+<cite>eta</cite> is the amount that would be needed to explain the result.</p>
+</dd></dl>
+
+<div style='clear:both'></div></section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="eigenstrapping.VolumetricEigenstrapping.html" class="btn btn-neutral float-left" title="eigenstrapping.VolumetricEigenstrapping" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="eigenstrapping.auto.surface_modes.html" class="btn btn-neutral float-right" title="eigenstrapping.auto.surface_modes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, eigenstrapping devs.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

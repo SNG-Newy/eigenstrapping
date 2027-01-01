@@ -1,0 +1,12 @@
+﻿eigenstrapping.auto.surface_modes
+=================================
+
+.. currentmodule:: eigenstrapping.auto
+
+.. autofunction:: surface_modes
+
+.. .. include:: modules/eigenstrapping.auto.surface_modes.examples
+
+.. raw:: html
+
+    <div style='clear:both'></div>

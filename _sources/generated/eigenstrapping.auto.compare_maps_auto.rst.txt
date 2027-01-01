@@ -1,0 +1,12 @@
+﻿eigenstrapping.auto.compare_maps_auto
+=====================================
+
+.. currentmodule:: eigenstrapping.auto
+
+.. autofunction:: compare_maps_auto
+
+.. .. include:: modules/eigenstrapping.auto.compare_maps_auto.examples
+
+.. raw:: html
+
+    <div style='clear:both'></div>

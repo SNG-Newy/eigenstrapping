@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Features &mdash; eigenstrapping 0.2 documentation</title>
+  <title>Compare two brain maps &mdash; eigenstrapping 0.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/sg_gallery.css?v=d2d258e8" />
@@ -67,7 +67,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="#" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Features</li>
+      <li class="breadcrumb-item active">Compare two brain maps</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -103,6 +103,36 @@ Documentation can be found <a class="reference external" href="https://eigenstra
   Can only read local images.</p>
 </aside>
 </a>
+<section id="compare-two-brain-maps">
+<h1>Compare two brain maps<a class="headerlink" href="#compare-two-brain-maps" title="Link to this heading"></a></h1>
+<p>This tests whether two cortical maps are associated. There are no settings to choose, and the
+toolbox does not have to be installed:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">github</span><span class="o">.</span><span class="n">com</span><span class="o">/</span><span class="n">SNG</span><span class="o">-</span><span class="n">Newy</span><span class="o">/</span><span class="n">eigenstrapping</span>
+<span class="n">cd</span> <span class="n">eigenstrapping</span>
+<span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">numpy</span> <span class="n">scipy</span> <span class="n">nibabel</span>
+<span class="n">python</span> <span class="n">compare_maps</span><span class="o">.</span><span class="n">py</span> <span class="n">map_a</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">gii</span> <span class="n">map_b</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">gii</span> <span class="n">surface</span><span class="o">.</span><span class="n">surf</span><span class="o">.</span><span class="n">gii</span>
+</pre></div>
+</div>
+<p>The maps need one value per vertex of the surface. Each hemisphere is a separate test, so correct for
+two tests if you run both. Vertices without data, such as the medial wall, can be NaN or zero. The
+files can be GIFTI, FreeSurfer, <code class="docutils literal notranslate"><span class="pre">.npy</span></code>, <code class="docutils literal notranslate"><span class="pre">.txt</span></code> or <code class="docutils literal notranslate"><span class="pre">.csv</span></code>. <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">compare_maps.py</span> <span class="pre">--demo</span></code>
+shows the output for simulated maps.</p>
+<p>The output is a p-value and a summary in words. The command randomises each map in turn and reports
+the larger p-value, estimates the spectrum from the maps, and tests whether each map is homogeneous.
+If neither is clearly homogeneous, the association also has to hold evenly over the surface. The
+steps are described in <code class="docutils literal notranslate"><span class="pre">compare_maps_auto</span></code>, which does the same in Python:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">eigenstrapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">compare_maps_auto</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">compare_maps_auto</span><span class="p">(</span><span class="n">map_a</span><span class="p">,</span> <span class="n">map_b</span><span class="p">,</span> <span class="n">surface</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>One pair of maps cannot show that an association is not caused by a pattern of variance or
+smoothness that both maps share. The result includes how strong such a pattern would have to be. If
+neither map is homogeneous the test has less power, and a large p-value is weak evidence against an
+association.</p>
+<p>If you do not have a surface file, <a class="reference external" href="https://netneurolab.github.io/neuromaps/">neuromaps</a> can
+download the standard ones. To compare many maps on one surface, add <code class="docutils literal notranslate"><span class="pre">--modes</span> <span class="pre">modes.npz</span></code> to keep
+its modes, which take longest to calculate.</p>
+</section>
 <section id="features">
 <h1>Features<a class="headerlink" href="#features" title="Link to this heading"></a></h1>
 <ul class="simple">
@@ -112,6 +142,7 @@ Documentation can be found <a class="reference external" href="https://eigenstra
 <li><p>Checks on the assumptions of a test: whether a map is homogeneous
 (<code class="docutils literal notranslate"><span class="pre">SurfaceEigenstrapping.homogeneity_test</span></code>), and a p-value that holds if either map is modelled
 correctly (<code class="docutils literal notranslate"><span class="pre">eigenstrapping.stats.compare_maps_both</span></code>)</p></li>
+<li><p>A test of two maps with no settings to choose (<code class="docutils literal notranslate"><span class="pre">eigenstrapping.compare_maps_auto</span></code>)</p></li>
 </ul>
 </section>
 <section id="when-is-the-test-exact">
@@ -226,6 +257,7 @@ data stay under the terms of their sources.</p>
 <li class="toctree-l1"><a class="reference internal" href="references.html">References</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Reference API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="api.html#module-eigenstrapping"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping</span></code> - Null models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api.html#module-eigenstrapping.auto"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.auto</span></code> - Automatic test of two maps</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api.html#module-eigenstrapping.dataio"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.dataio</span></code> - Data helpers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api.html#module-eigenstrapping.datasets"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.datasets</span></code> - Dataset fetchers</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api.html#module-eigenstrapping.fit"><code class="xref py py-mod docutils literal notranslate"><span class="pre">eigenstrapping.fit</span></code> - Variogram fits</a></li>
