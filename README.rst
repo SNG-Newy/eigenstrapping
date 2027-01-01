@@ -63,9 +63,13 @@ Eigenstrapping is available in Python 3.7+. MATLAB version coming soon!
 Installation
 ============
 
-eigenstrapping can be installed by downloading the package from ``pip``: ::
+Install the latest version from GitHub with ``pip``: ::
 
-    pip install eigenstrapping
+    pip install git+https://github.com/SNG-Newy/eigenstrapping@v0.2
+
+v0.2 is not on PyPI yet, so ``pip install eigenstrapping`` installs v0.1. Please use v0.2 instead. In v0.1,
+p-values with ``permute=True`` are likely to be too small (see the
+`release notes <https://github.com/SNG-Newy/eigenstrapping/releases/tag/v0.2>`_).
 
 Dependencies
 ============
