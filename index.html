@@ -125,10 +125,11 @@ steps are described in <code class="docutils literal notranslate"><span class="p
 <span class="nb">print</span><span class="p">(</span><span class="n">compare_maps_auto</span><span class="p">(</span><span class="n">map_a</span><span class="p">,</span> <span class="n">map_b</span><span class="p">,</span> <span class="n">surface</span><span class="p">))</span>
 </pre></div>
 </div>
+<p>The summary says whether each map passed the check for heterogeneity. A pass means that no sign of
+heterogeneity was found, not that there is none.</p>
 <p>One pair of maps cannot show that an association is not caused by a pattern of variance or
-smoothness that both maps share. The result includes how strong such a pattern would have to be. If
-neither map is homogeneous the test has less power, and a large p-value is weak evidence against an
-association.</p>
+smoothness that both maps share. If neither map is homogeneous the test has less power, and a large
+p-value is weak evidence against an association.</p>
 <p>If you do not have a surface file, <a class="reference external" href="https://netneurolab.github.io/neuromaps/">neuromaps</a> can
 download the standard ones. To compare many maps on one surface, add <code class="docutils literal notranslate"><span class="pre">--modes</span> <span class="pre">modes.npz</span></code> to keep
 its modes, which take longest to calculate.</p>
