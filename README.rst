@@ -30,6 +30,39 @@ Now in Imaging Neuroscience! `<https://doi.org/10.1162/IMAG.a.71>`_
   :scale: 20%
   :align: center
 
+Compare two brain maps
+----------------------
+
+This tests whether two cortical maps are associated. There are no settings to choose, and the
+toolbox does not have to be installed: ::
+
+    git clone https://github.com/SNG-Newy/eigenstrapping
+    cd eigenstrapping
+    python -m pip install numpy scipy nibabel
+    python compare_maps.py map_a.func.gii map_b.func.gii surface.surf.gii
+
+The maps need one value per vertex of the surface. Each hemisphere is a separate test, so correct for
+two tests if you run both. Vertices without data, such as the medial wall, can be NaN or zero. The
+files can be GIFTI, FreeSurfer, ``.npy``, ``.txt`` or ``.csv``. ``python compare_maps.py --demo``
+shows the output for simulated maps.
+
+The output is a p-value and a summary in words. The command randomises each map in turn and reports
+the larger p-value, estimates the spectrum from the maps, and tests whether each map is homogeneous.
+If neither is clearly homogeneous, the association also has to hold evenly over the surface. The
+steps are described in ``compare_maps_auto``, which does the same in Python: ::
+
+    from eigenstrapping import compare_maps_auto
+    print(compare_maps_auto(map_a, map_b, surface))
+
+One pair of maps cannot show that an association is not caused by a pattern of variance or
+smoothness that both maps share. The result includes how strong such a pattern would have to be. If
+neither map is homogeneous the test has less power, and a large p-value is weak evidence against an
+association.
+
+If you do not have a surface file, `neuromaps <https://netneurolab.github.io/neuromaps/>`_ can
+download the standard ones. To compare many maps on one surface, add ``--modes modes.npz`` to keep
+its modes, which take longest to calculate.
+
 Features
 --------
 
@@ -39,6 +72,7 @@ Features
 - Checks on the assumptions of a test: whether a map is homogeneous
   (``SurfaceEigenstrapping.homogeneity_test``), and a p-value that holds if either map is modelled
   correctly (``eigenstrapping.stats.compare_maps_both``)
+- A test of two maps with no settings to choose (``eigenstrapping.compare_maps_auto``)
 
 When is the test exact?
 -----------------------
