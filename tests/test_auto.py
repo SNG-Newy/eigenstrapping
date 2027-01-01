@@ -132,10 +132,24 @@ def test_eta_is_the_margin_of_a_significant_result(ellipsoid):
     a, b = make(4, 2)
     strong = compare_maps_auto(a, a + 0.2 * b, surface, n=99)
     assert strong.pvalue == 0.01 and strong.eta > 1
-    assert f'eta* = {strong.eta:.2f}' in str(strong) and f'{(1 + strong.eta)**0.5:.2f} times as large' in str(strong)
+    assert 'eta' not in str(strong)
     none = compare_maps_auto(a, b, surface, n=99)
     assert none.pvalue > 0.05 and none.eta == 0
-    assert 'No eta* is given' in str(none) and 'eta* =' not in str(none)
+
+
+def test_summary_reports_the_heterogeneity_check(ellipsoid):
+    surface, make, _, _ = ellipsoid
+    result = compare_maps_auto(*make(4, 2), surface, n=19)
+    result.homogeneity, result.both_uneven = (0.1, 0.6), False
+    assert 'Map A: not passed' in str(result) and 'Map B: passed' in str(result)
+    assert 'studentised' not in str(result)
+    result.homogeneity, result.both_uneven = (0.1, 0.2), True
+    result.pvalues, result.pvalue = (0.01, 0.02), 0.02
+    assert 'studentised T). It did.' in str(result)
+    result.pvalue = 0.3
+    assert 'studentised T). It did not.' in str(result)
+    result.pvalues = (0.01, 0.2)
+    assert str(result).split('studentised T).')[1].startswith('\n')
 
 
 @pytest.mark.parametrize('case, message', [
