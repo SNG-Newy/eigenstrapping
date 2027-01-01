@@ -64,8 +64,11 @@ class AutoResult:
         Neither map clearly passed the homogeneity test (both p-values are at
         most 0.3), so the association also had to hold evenly over the surface
     eta : float
-        Shared heterogeneity that would be needed to explain the correlation.
-        Zero if the correlation is not significant
+        How strong heterogeneity shared by the maps would have to be to explain
+        the correlation without any association: the variance of correlations
+        between unrelated maps would be ``1 + eta`` times that in the
+        surrogates. It is not an estimate of what the maps share. Zero if the
+        correlation is not significant. It is not printed in the summary
     slope : tuple of float
         Slope of the power spectrum of each map, estimated from the map
     explained : tuple of float
@@ -102,11 +105,12 @@ class AutoResult:
 
     def __str__(self):
         significant = self.pvalue <= ALPHA
+        correlated = max(self.pvalues) <= ALPHA
         lines = [f'r = {self.r:.3f}, p = {self.pvalue:.2g}', '']
         if significant:
             lines += ['The maps are more strongly correlated than expected from independent maps that',
                       'are as smooth as these.']
-        elif max(self.pvalues) <= ALPHA:
+        elif correlated:
             lines += ['The result is inconclusive. The correlation is stronger than expected from even maps,',
                       'but these maps are uneven and it does not hold evenly over the surface. A pattern',
                       'of variance or smoothness that both maps share could explain it.']
@@ -114,25 +118,20 @@ class AutoResult:
             lines += ['There is no evidence that the maps are associated. Independent maps that are as',
                       'smooth as these often have a correlation of this size.']
 
-        lines += ['', 'Checks']
-        for name, p, slope in zip('AB', self.homogeneity, self.slope):
-            verdict = ('differ between regions' if p <= ALPHA else 'may differ between regions' if p <= CLEAR_PASS
-                       else 'show no sign of differing between regions')
-            lines += [f'  Map {name}: variance and smoothness {verdict} (p = {p:.2g}).',
-                      f'         Spectral slope {slope:.2f}.']
-        lines += ['  p-value with map A randomised {:.2g}, with map B randomised {:.2g}. The larger counts.'.format(
-            *self.pvalues)]
-        if self.both_uneven:
-            lines += ['  Neither map is clearly even, so the association also had to hold evenly over',
-                      '  the surface: p = {:.2g} and {:.2g}. The largest p-value is reported.'.format(
-                          *self.studentised)]
-        elif min(self.homogeneity) <= CLEAR_PASS:
-            lines += ['  One map is enough: the test is valid if the other one does not differ.']
-        if significant:
-            lines += [f'  Shared heterogeneity needed to explain the result: eta* = {self.eta:.2f}.']
-        lines += [f'  Used {self.n_vertices:,} of {self.n_total:,} vertices, {self.n_modes} modes, and '
+        lines += ['', 'Heterogeneity check']
+        lines += [f'  Map {name}: {"passed" if p > CLEAR_PASS else "not passed"} (p = {p:.2g})'
+                  for name, p in zip('AB', self.homogeneity)]
+        if not self.both_uneven:
+            lines += ['  At least one map passed, so no further check was needed. A pass means that no',
+                      '  sign of heterogeneity was found, not that there is none.']
+        else:
+            outcome = (' It did.' if significant else ' It did not.') if correlated else ''
+            lines += ['  Neither map passed, so the correlation also had to hold evenly over the',
+                      f'  surface (studentised T).{outcome}']
+
+        lines += ['', f'Used {self.n_vertices:,} of {self.n_total:,} vertices, {self.n_modes} modes, and '
                   f'{self.n_surrogates:,} surrogates of each map.']
-        lines += [f'  Note: {note}' for note in self.notes]
+        lines += [f'Note: {note}' for note in self.notes]
 
         if significant:
             lines += ['', 'What this does not show: one pair of maps cannot prove that the association is',
@@ -529,7 +528,7 @@ def compare_maps_auto(map_a, map_b, surface, modes_file=None, n=1000, seed=0):
     evidence that they are not associated.
 
     No test of one pair of maps can rule out every kind of shared heterogeneity.
-    `eta` is the amount that would be needed to explain the result.
+    `eta` is how strong it would have to be to explain the result.
     """
     vertices, faces = read_surface(surface)
     if len(vertices) < MIN_VERTICES:

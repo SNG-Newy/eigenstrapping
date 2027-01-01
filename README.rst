@@ -54,10 +54,12 @@ steps are described in ``compare_maps_auto``, which does the same in Python: ::
     from eigenstrapping import compare_maps_auto
     print(compare_maps_auto(map_a, map_b, surface))
 
+The summary says whether each map passed the check for heterogeneity. A pass means that no sign of
+heterogeneity was found, not that there is none.
+
 One pair of maps cannot show that an association is not caused by a pattern of variance or
-smoothness that both maps share. The result includes how strong such a pattern would have to be. If
-neither map is homogeneous the test has less power, and a large p-value is weak evidence against an
-association.
+smoothness that both maps share. If neither map is homogeneous the test has less power, and a large
+p-value is weak evidence against an association.
 
 If you do not have a surface file, `neuromaps <https://netneurolab.github.io/neuromaps/>`_ can
 download the standard ones. To compare many maps on one surface, add ``--modes modes.npz`` to keep
